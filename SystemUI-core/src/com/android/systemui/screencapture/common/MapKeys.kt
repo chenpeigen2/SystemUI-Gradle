@@ -20,7 +20,7 @@ import com.android.systemui.screencapture.common.shared.model.ScreenCaptureType
 import dagger.MapKey
 
 /** Used for multibindings by [ScreenCaptureType]. */
-@MapKey
+@MapKey(unwrapValue = false)
 @MustBeDocumented
 @Retention(AnnotationRetention.RUNTIME)
 annotation class ScreenCaptureTypeKey(val value: ScreenCaptureType)

@@ -71,6 +71,9 @@ dependencies {
     compileOnly(files("${rootProject.projectDir}/libs/wm-shell-flags.jar"))
     // com_android_systemui_shared_flags_lib（aconfig 生成，含 com.android.systemui.shared.Flags）
     compileOnly(files("${rootProject.projectDir}/libs/systemui-shared-flags.jar"))
+    // TaskKey follows the r2 Launcher3 flag API; the generated flags jar is
+    // compile-only here and is packaged once by :SystemUI-core.
+    compileOnly(files("${rootProject.projectDir}/libs/launcher3-flags.jar"))
     // tracinglib（frameworks/libs/systemui，tier② prebuilt jar）
     compileOnly(files("${rootProject.projectDir}/libs/prebuilts/tracinglib-platform.jar"))
     // view_capture（frameworks/libs/systemui/viewcapturelib，tier② 干净 jar：

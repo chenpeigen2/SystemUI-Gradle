@@ -164,6 +164,8 @@ SOURCE_MAPPINGS = [
     M(["compose/core/tunables"], "SystemUI-compose", "core/tunables",
       note="PlatformComposeCore tunable inputs"),
     M(["compose/scene/src"], "SystemUI-compose", "scene/src", note="PlatformComposeSceneTransitionLayout"),
+    M(["compose/scene/delicateapi/src"], "SystemUI-compose", "scene/delicateapi/src",
+      note="SceneTransitionLayoutDelicateApiLib"),
 
     # SystemUI-utils-kairos: kairos（utils/kairos Android.bp，java_library，17 起生产依赖）
     M(["utils/kairos/src"], "SystemUI-utils-kairos", "src", note="kairos"),

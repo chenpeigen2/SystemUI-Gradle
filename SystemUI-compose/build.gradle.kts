@@ -18,8 +18,8 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.srcDirs("core/src", "scene/src")
-            kotlin.srcDirs("core/src", "scene/src")
+            java.srcDirs("core/src", "scene/src", "scene/delicateapi/src")
+            kotlin.srcDirs("core/src", "scene/src", "scene/delicateapi/src")
             // AOSP compose/scene bp resource_dirs: ["res"]（scene 唯一 res 源）
             res.srcDirs("scene/res")
             manifest.srcFile("AndroidManifest.xml")
@@ -61,6 +61,14 @@ dependencies {
     // aconfig flags（compose/core 与 scene 源码引用 com.android.systemui.Flags.*；
     // AOSP scene bp static_libs com_android_systemui_flags_lib，core 经依赖图获得）
     compileOnly(files("${rootProject.projectDir}/libs/systemui-flags.jar"))
+    // AOSP r2 scene aconfig runtime and delicate API library. These are
+    // non-SystemUI AOSP outputs, so keep them as generated jars rather than
+    // copying their sources into this module.
+    implementation(files("${rootProject.projectDir}/libs/r2-scene-flags.jar"))
+    // PlatformComposeCore_tunable and the generated overscroll definitions
+    // are delivered together as the r2 tunable runtime jar.
+    implementation(files("${rootProject.projectDir}/libs/r2-tunable.jar"))
+    implementation(libs.protobuf.javalite)
     // mechanics 双库（bp：core "//frameworks/libs/systemui:mechanics"、scene
     // "//frameworks/libs/systemui/mechanics:mechanics" + mechanics-compose；
     // 运行时由 :SystemUI-core 的 implementation(files(...)) 统一入 APK，

@@ -1,7 +1,7 @@
 # Current State（唯一完整实时技术状态）
 
 > **Owner**: 本文件是项目**唯一完整实时技术状态 owner**。其他文档（PLAN/README/AGENTS/CHARTER/STATE）只链接或摘要，不复制完整状态。`docs/HANDOFF.md` 已于 2026-10-04 删除；接手入口见 `docs/README.md` → `AGENTS.md` → 本文件 → `PLAN.md`。
-> **Last verified**: 2026-12-14（AOSP `android-17.0.0_r2` 源码/资源已按 Gradle owner 直接反向适配；对齐 strict exit 0。全量编译尚未通过：真实 r2 framework/aconfig artifact 与 KSP/AIDL 接线仍未闭环；本机 SDK 已恢复到已发布 r1-r2 包。）
+> **Last verified**: 2026-12-15（AOSP `android-17.0.0_r2` 源码/资源已按 Gradle owner 直接反向适配；对齐 strict exit 0。r2 flags/AIDL/tunable/clock artifacts 已接入，core KSP 已越过 Dagger MapKey blocker；全量编译仍阻塞于 r2 framework-res 的 5 个 dimens + 1 个 color，且本机 SDK 已恢复到已发布 r1-r2 包。）
 > 此前：2026-09-09 项目完成（tag `v1.0.0-android-17.0.0_r1` + GitHub Release；C6 Task 108；Task 079 won't-do）；2026-09-06 双 variant runtime 终验 PASS（详见 `docs/architecture/2026-09-06-fresh-instance-dual-variant-validation.md`）。
 > **Update triggers**: 任何 merge 改变了 build/test/blocker/toolchain/当前下一步 → 必须更新本文件（见 `docs/README.md` 维护触发条件表）
 
@@ -59,7 +59,7 @@ SettingsTheme 根因与修复见
 | `libs/` 产物 | ✅ 107 文件全部由 `tools/` 脚本从 AOSP-17 再生（C2 102 + C4a 新增 5）；17-vintage 坐标以 2.0.0 为基线，C4b/C4c 修正的 WM-Shell/SettingsLib 产物已升 2.0.1 |
 | SysUISdk | ✅ **r2 已发布**（`sysuisdk-android-17.0.0_r1-r2`）；本机 live `Pkg.Revision=2` + optional bridge |
 | 设备/模拟器 | 关闭（C6 为静态收口）。2026-09-06 终验证据仍有效；维护期未重跑设备部署 |
-| 当前状态 | AOSP r2 源码快照已适配（commit `c54824e7`）；`help`/旧 shared 编译基线通过；r2 core 编译当前阻塞于 4 个缺失 aconfig Flags API。未 push。 |
+| 当前状态 | AOSP r2 源码快照已适配（commit `c54824e7`）；r2 animation/unfold/compose/customization/shared 编译路径已分别通过，core KSP 已通过 AutoValue 兼容接线；主编译当前阻塞于 r2 framework-res 的 `large_screen_container_*` 5 个资源和 `customColorSurfaceEffect4`。 |
 
 16 时代 R8 missing refs 轨迹（140 → 126 → … → 1 → 0，Task 044 收口）与 16 时代双 runtime 闭环均为历史证据，保留于本文件历史段落；17 重对齐后的 Release 闭环归 task074 重做。
 

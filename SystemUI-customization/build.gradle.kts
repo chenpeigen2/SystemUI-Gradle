@@ -50,6 +50,9 @@ kotlin {
 dependencies {
     // Framework APIs（allprojects 已注入，此处显式声明便于阅读）
     compileOnly(files("${rootProject.projectDir}/libs/framework.jar"))
+    // AOSP r2 exposes the clock customization manager through the framework
+    // API surface; keep the generated platform classes compile-only.
+    compileOnly(files("${rootProject.projectDir}/libs/r2-framework-clock-api.jar"))
 
     // tier① SystemUI 自有源码模块（对齐 bp static_libs）
     api(project(":SystemUI-animation"))

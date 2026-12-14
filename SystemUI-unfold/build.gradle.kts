@@ -19,6 +19,14 @@ android {
             aidl.srcDirs("src")
             manifest.srcFile("AndroidManifest.xml")
         }
+        getByName("debug") {
+            // builtInKotlin/KSP must see the Java sources generated from the
+            // SystemUI-owned AIDL interfaces before processing Dagger bindings.
+            kotlin.srcDir("build/generated/aidl_source_output_dir/debug/out")
+        }
+        getByName("release") {
+            kotlin.srcDir("build/generated/aidl_source_output_dir/release/out")
+        }
     }
 
     buildFeatures {
@@ -37,6 +45,16 @@ android {
     lint {
         abortOnError = false
     }
+}
+
+// KSP runs before Java compilation under builtInKotlin. Make the AIDL
+// generation task an explicit prerequisite so IUnfoldAnimation.Stub and
+// IUnfoldTransitionListener.Stub are available to Dagger processing.
+tasks.matching { it.name == "kspDebugKotlin" }.configureEach {
+    dependsOn("compileDebugAidl")
+}
+tasks.matching { it.name == "kspReleaseKotlin" }.configureEach {
+    dependsOn("compileReleaseAidl")
 }
 
 // AGP builtInKotlin：用顶层 kotlin { compilerOptions { } } 替代废弃的 android.kotlinOptions { }

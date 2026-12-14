@@ -101,6 +101,10 @@ SOURCE_MAPPINGS = [
     M(["compose/features/src"], "SystemUI-core", "compose/features/src"),
     M(["compose/facade/enabled/src"], "SystemUI-core", "compose/facade/enabled/src"),
     M(["pods"], "SystemUI-core", "pods", note="全部 pods 源码（含 test/testFixtures，与 AOSP 原样对齐）"),
+    # Android 17 r2: compatibility shim is a SystemUI-owned source library.
+    M(["compat/src"], "SystemUI-core", "compat/src", note="SystemUICompatLib"),
+    # Android 17 r2: tunable definitions are source inputs for generated classes.
+    M(["tunable"], "SystemUI-core", "tunable", note="SystemUI_tunable inputs"),
 
     # SystemUI-application（17 新增 android_library "SystemUI-application"）
     M(["application/src"], "SystemUI-application", "src",
@@ -155,6 +159,8 @@ SOURCE_MAPPINGS = [
 
     # SystemUI-compose: Compose Core + Scene 合并
     M(["compose/core/src"], "SystemUI-compose", "core/src", note="PlatformComposeCore"),
+    M(["compose/core/tunables"], "SystemUI-compose", "core/tunables",
+      note="PlatformComposeCore tunable inputs"),
     M(["compose/scene/src"], "SystemUI-compose", "scene/src", note="PlatformComposeSceneTransitionLayout"),
 
     # SystemUI-utils-kairos: kairos（utils/kairos Android.bp，java_library，17 起生产依赖）

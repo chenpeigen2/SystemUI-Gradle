@@ -129,7 +129,7 @@ class GitBlobReader:
 
     def __init__(self, aosp_root: Path) -> None:
         self._process = subprocess.Popen(
-            ["git", "-C", str(aosp_root), "cat-file", "--batch"],
+            ["git", "-c", "http.version=HTTP/1.1", "-C", str(aosp_root), "cat-file", "--batch"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )
@@ -182,6 +182,7 @@ def main() -> int:
     parser.add_argument("--raw-log", type=Path, required=True)
     parser.add_argument("--project-root", type=Path, default=PROJECT_ROOT)
     parser.add_argument("--limit", type=int, default=0, help="stop after this many operations (for a smoke run)")
+    parser.add_argument("--start-commit", help="resume at this commit SHA, inclusive")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -191,9 +192,14 @@ def main() -> int:
     written = deleted = skipped = 0
     current_commit = None
     commit_count = 0
+    started = args.start_commit is None
     blob_reader = None if args.dry_run else GitBlobReader(args.aosp_root)
     try:
         for operation in operations:
+            if not started:
+                if operation.commit != args.start_commit:
+                    continue
+                started = True
             if operation.commit != current_commit:
                 current_commit = operation.commit
                 commit_count += 1
@@ -210,6 +216,8 @@ def main() -> int:
     finally:
         if blob_reader is not None:
             blob_reader.close()
+    if args.start_commit and not started:
+        raise SystemExit(f"start commit not found in raw log: {args.start_commit}")
     print(f"commits={commit_count} operations={len(operations)} written={written} deleted={deleted} skipped={skipped}")
     return 0
 

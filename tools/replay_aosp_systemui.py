@@ -34,6 +34,7 @@ class Operation:
     status: str
     old_path: str | None
     new_path: str | None
+    new_oid: str | None
 
 
 def _is_source_file(path: str) -> bool:
@@ -109,30 +110,55 @@ def _parse_raw_log(raw_log: Path) -> list[Operation]:
         if len(mode_fields) < 5:
             continue
         status = mode_fields[4]
+        new_oid = mode_fields[3]
         path_fields = paths.split("\t")
         if status.startswith(("R", "C")) and len(path_fields) == 2:
-            operations.append(Operation(commit, status[0], path_fields[0], path_fields[1]))
+            operations.append(Operation(commit, status[0], path_fields[0], path_fields[1], new_oid))
         elif path_fields:
             path = path_fields[0]
             operations.append(
                 Operation(commit, status[0], None if status == "A" else path,
-                          path if status != "D" else None)
+                          path if status != "D" else None,
+                          None if status == "D" else new_oid)
             )
     return operations
 
 
-def _git_show(aosp_root: Path, commit: str, path: str) -> bytes:
-    tree_path = path if path.startswith("packages/SystemUI/") else f"packages/SystemUI/{path}"
-    spec = f"{commit}:{tree_path}"
-    result = subprocess.run(
-        ["git", "-C", str(aosp_root), "show", spec],
-        check=True,
-        stdout=subprocess.PIPE,
-    )
-    return result.stdout
+class GitBlobReader:
+    """Read blob payloads through one persistent promisor-aware Git process."""
+
+    def __init__(self, aosp_root: Path) -> None:
+        self._process = subprocess.Popen(
+            ["git", "-C", str(aosp_root), "cat-file", "--batch"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        )
+
+    def read(self, oid: str) -> bytes:
+        assert self._process.stdin is not None
+        assert self._process.stdout is not None
+        self._process.stdin.write(f"{oid}\n".encode("ascii"))
+        self._process.stdin.flush()
+        header = self._process.stdout.readline()
+        if not header:
+            raise RuntimeError("git cat-file --batch exited before returning a blob")
+        fields = header.split()
+        if len(fields) < 3 or fields[1] != b"blob":
+            raise RuntimeError(f"unable to read blob {oid}: {header.decode(errors='replace').strip()}")
+        size = int(fields[2])
+        payload = self._process.stdout.read(size)
+        trailer = self._process.stdout.read(1)
+        if len(payload) != size or trailer != b"\n":
+            raise RuntimeError(f"short blob payload for {oid}: expected {size}, got {len(payload)}")
+        return payload
+
+    def close(self) -> None:
+        if self._process.stdin:
+            self._process.stdin.close()
+        self._process.wait()
 
 
-def _apply_operation(operation: Operation, aosp_root: Path, project_root: Path) -> tuple[int, int]:
+def _apply_operation(operation: Operation, blob_reader: GitBlobReader, project_root: Path) -> tuple[int, int]:
     deleted = 0
     written = 0
     old_target = _map_path(operation.old_path, project_root) if operation.old_path else None
@@ -143,7 +169,9 @@ def _apply_operation(operation: Operation, aosp_root: Path, project_root: Path) 
         deleted = 1
     if operation.status in {"A", "M", "R", "C"} and operation.new_path and new_target:
         new_target.parent.mkdir(parents=True, exist_ok=True)
-        new_target.write_bytes(_git_show(aosp_root, operation.commit, operation.new_path))
+        if not operation.new_oid or set(operation.new_oid) == {"0"}:
+            raise RuntimeError(f"missing new blob oid for {operation.commit} {operation.new_path}")
+        new_target.write_bytes(blob_reader.read(operation.new_oid))
         written = 1
     return written, deleted
 
@@ -163,19 +191,25 @@ def main() -> int:
     written = deleted = skipped = 0
     current_commit = None
     commit_count = 0
-    for operation in operations:
-        if operation.commit != current_commit:
-            current_commit = operation.commit
-            commit_count += 1
-            print(f"[{commit_count}] {current_commit}", flush=True)
-        if not _is_relevant(operation.old_path or operation.new_path or ""):
-            skipped += 1
-            continue
-        if args.dry_run:
-            continue
-        w, d = _apply_operation(operation, args.aosp_root, args.project_root)
-        written += w
-        deleted += d
+    blob_reader = None if args.dry_run else GitBlobReader(args.aosp_root)
+    try:
+        for operation in operations:
+            if operation.commit != current_commit:
+                current_commit = operation.commit
+                commit_count += 1
+                print(f"[{commit_count}] {current_commit}", flush=True)
+            if not _is_relevant(operation.old_path or operation.new_path or ""):
+                skipped += 1
+                continue
+            if args.dry_run:
+                continue
+            assert blob_reader is not None
+            w, d = _apply_operation(operation, blob_reader, args.project_root)
+            written += w
+            deleted += d
+    finally:
+        if blob_reader is not None:
+            blob_reader.close()
     print(f"commits={commit_count} operations={len(operations)} written={written} deleted={deleted} skipped={skipped}")
     return 0
 

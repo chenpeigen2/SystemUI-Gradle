@@ -60,6 +60,23 @@ The full captured output is `/tmp/sysui_sync/r2-compile-20261215-1.log`.
   customization and shared compilation pass.
 - Added official AutoValue annotations/processor for complex Dagger map keys;
   core KSP now gets past the previous `MapKeys.unwrapValue` exception.
+- Added a narrowly scoped Dagger 2.61 KSP compiler overlay because the clean
+  processor still calls `getOnlyElement()` on Kotlin enum map-key metadata;
+  the overlay changes only that compiler lookup and is not an app/runtime jar.
+- Built a real AAPT2 r2 framework resource API bridge from the complete r2
+  `core/res/res/values` set plus the current SDK stable-id map. The bridge
+  merges, rather than replaces, the existing `com.android.internal.R` classes
+  and adds the five large-screen dimens plus `customColorSurfaceEffect4`.
+- After installing that bridge into the local SysUISdk, the command
+  `./gradlew :SystemUI-compose:compileDebugKotlin --console=plain` passed.
+- Generated and wired the r2 framework selection-toolbar API, PersonalContext
+  API, displaylib wireless, WM Shell window-decor, ACE common/compat, and a
+  broad r2 aconfig flag family. `:SystemUI-core:kspDebugKotlin` now passes.
+- The current full core Kotlin compile reaches source/API compatibility errors
+  rather than missing KSP types. The remaining families include Compose
+  navigation/mechanics API differences, new SystemUI pod AIDL/resource inputs,
+  and several r2 platform API signatures; the captured output is
+  `/tmp/sysui_sync/r2-core-compile-20261215-13-explicit-flags.log`.
 
 The latest narrow compile command is:
 
@@ -67,7 +84,8 @@ The latest narrow compile command is:
 ./gradlew :SystemUI-core:kspDebugKotlin --rerun-tasks --console=plain
 ```
 
-It reaches the dependent Compose compilation and currently fails only on the
-six missing r2 framework-res symbols listed above. The captured run is
-`/tmp/sysui_sync/r2-core-ksp-autovalue-20261215.log`.
+The pre-bridge failure is captured in
+`/tmp/sysui_sync/r2-core-ksp-autovalue-20261215.log`; the successful resource
+bridge verification is captured in
+`/tmp/sysui_sync/r2-compose-20261215-6-merged-resource.log`.
 

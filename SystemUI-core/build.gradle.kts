@@ -343,6 +343,10 @@ dependencies {
     // monet+libmonet 为 AOSP static_libs runtime/program 输入，dex 进 APK，故 implementation）
     implementation(files("${rootProject.projectDir}/libs/monet.jar"))
     implementation(files("${rootProject.projectDir}/libs/systemui-flags.jar"))
+    // Keep the complete r2 aconfig-generated API family directly on the core
+    // Kotlin compile classpath; several packages shadow older framework Flags
+    // classes in android.jar and require the generated members to win lookup.
+    compileOnly(files("${rootProject.projectDir}/libs/systemui-aconfig-flags.jar"))
     // com.android.tools.r8.keepanno.annotations.KeepTarget/UsesReflection
     // (SystemUIAppComponentFactoryBase; Maven 上无此 artifact，AOSP 用 prebuilts/r8/keepanno-annotations.jar)
     compileOnly(files("${rootProject.projectDir}/libs/keepanno-annotations.jar"))
@@ -398,12 +402,18 @@ dependencies {
     //（bp 无 resource_dirs）；tools/package_misc_jars.py 冻结指纹产出，dex 进 APK
     implementation(files("${rootProject.projectDir}/libs/mechanics.jar"))
     implementation(files("${rootProject.projectDir}/libs/mechanics-compose.jar"))
+    // r2 PlatformComposeCore_tunable runtime is also consumed directly by
+    // SystemUI's TunableModule and Shade bindings.
+    implementation(files("${rootProject.projectDir}/libs/r2-tunable.jar"))
     // displaylib（Task 073，C4b；17 SystemUI bp static_libs L570/781/823。
     // frameworks/libs/systemui/displaylib——纯 Kotlin + dagger 生成类，
     // tier② jar；59 个 17 源文件 import com.android.app.displaylib.*）
     // api（Task 073）：GlobalRootComponent 签名引用 PerDisplayRepository，
     // application KSP 需传递可见（Soong static_libs 扁平语义）
     api(files("${rootProject.projectDir}/libs/displaylib.jar"))
+    // AOSP r2 displaylib wireless API (the base r1 jar has no wireless
+    // interactor classes).
+    api(files("${rootProject.projectDir}/libs/displaylib-r2-wireless.jar"))
     // displaylib kapt 半边（Task 074 / C4c，R2 G5 + R4 实证）：bp plugins:
     // dagger2-compiler 的 kapt 生成类；其中 5 个 *_Factory 已由我方
     // :SystemUI-application KSP Dagger 重新生成（R8 duplicate-class 实证），
@@ -441,6 +451,8 @@ dependencies {
     // api（Task 073）：SystemUIModule 签名引用 visualizer 类，application KSP 需传递可见
     api(files("${rootProject.projectDir}/libs/aars/personalcontext_ace_visualizer.aar"))
     implementation(files("${rootProject.projectDir}/libs/aars/personalcontext_ace_client.aar"))
+    // r2 ACE common/compat classes added by the visualizer graph.
+    api(files("${rootProject.projectDir}/libs/r2-ace-common-compat.jar"))
     // kotlin-parcelize-runtime（Task 074 / C4c，R2 G6）：ace client bp static_libs L34
     // 引 kotlin-parcelize-runtime（@Parcelize CLASS-retention 注解）；AAR bytecode 引用 →
     // R8 闭包需要运行时 provider。官方坐标（tier③）2.2.10，对齐项目 Kotlin 版本。
@@ -469,6 +481,8 @@ dependencies {
     // 补 R8 runtime 闭包。与 wmshell AAR / shared AAR 类集交集实测 0（无重复类）。
     // :SystemUI-shared 侧 compileOnly 保留（编译期可见，不进 runtime classpath）。
     implementation(files("${rootProject.projectDir}/libs/wmshell-aidls.jar"))
+    // r2 WindowDecorations API consumed by status bar layout view models.
+    implementation(files("${rootProject.projectDir}/libs/r2-windowdecor.jar"))
     // WindowManager-Shell-shared：WM-Shell 的 static_libs 子模块（ShellTransitions/TransitionUtil 等），
     // Soong javac JAR 不含 static_libs 代码，需单独引入。纯代码无 R 类。
     // WM-Shell-shared 合并 javac+kotlin JAR（含 PhysicsAnimator），改为直接 AAR
@@ -480,6 +494,12 @@ dependencies {
     api(files("${rootProject.projectDir}/libs/aars/LowLightDreamLib.aar"))
     // com.android.systemui.shared.Flags（KeyboardTouchpadTutorialCoreStartable 等使用）
     implementation(files("${rootProject.projectDir}/libs/systemui-shared-flags.jar"))
+    // r2 framework selection toolbar service API; runtime is provided by the
+    // platform, so this generated jar is compile-only in the APK graph.
+    compileOnly(files("${rootProject.projectDir}/libs/r2-selection-toolbar-api.jar"))
+    // r2 PersonalContext framework APIs (embedded visualizer, hints, and
+    // insight models) are platform-provided and compile-only here.
+    compileOnly(files("${rootProject.projectDir}/libs/r2-personalcontext-framework-api.jar"))
     // zxing-core: SettingsLib 的 Soong static_libs（com.google.zxing.WriterException 等），
     // AOSP 把它的 classes dex 进 APK，故用 implementation（tier③ 官方坐标，task 027；本地 jar 已退役）
     implementation(libs.zxing.core)
@@ -562,6 +582,11 @@ dependencies {
     // Complex map keys require AutoValue's generated annotation proxy.
     compileOnly("com.google.auto.value:auto-value-annotations:1.11.1")
     ksp("com.google.auto.value:auto-value:1.11.1")
+    // Dagger 2.61's KSP adapter still calls getOnlyElement() on Kotlin enum
+    // MapKey metadata. This build-time overlay changes only that lookup to a
+    // tolerant first-element read; the official Dagger implementation and
+    // generated binding semantics remain otherwise unchanged.
+    ksp(files("${rootProject.projectDir}/libs/dagger-compiler-mapkeys-overlay.jar"))
     ksp(libs.dagger.compiler)
 
     // 第三方库

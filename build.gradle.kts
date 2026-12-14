@@ -45,6 +45,7 @@ allprojects {
         val frameworkJar = file("${rootProject.projectDir}/libs/framework.jar")
         val internalFlagsJars = listOf(
             file("${rootProject.projectDir}/libs/systemui-flags.jar"),
+            file("${rootProject.projectDir}/libs/systemui-aconfig-flags.jar"),
             file("${rootProject.projectDir}/libs/monet.jar")
         ).filter { it.exists() }
         val serverNotificationFlagsJar = file("${rootProject.projectDir}/libs/notification-flags.jar")
@@ -69,6 +70,10 @@ allprojects {
         // framework.jar is added only to JavaCompile.classpath above for Java code; Kotlin code
         // sees the same hidden-API classes via SDK SysUISdk merge + AGP's automatic classpath.
         tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+            // Generated r2 aconfig classes provide newer hidden flag members
+            // than the stock SysUISdk android.jar; keep them ahead of the SDK
+            // stubs without injecting framework.jar into Kotlin metadata.
+            libraries.from(files(internalFlagsJars))
             compilerOptions {
                 jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
             }

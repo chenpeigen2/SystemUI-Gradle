@@ -16,7 +16,7 @@
 - [x] `check_source_alignment.py --strict`：文件集全 0，预期 MODIFIED 白名单通过。
 - [x] 补齐 r2 `com_android_systemui_flags_lib.jar`，解决 4 个 animation library Flags API。
 - [x] 接入 r2 unfold AIDL 生成顺序、scene flags/tunable、clock API、shared/Launcher3 flags，并修复 Dagger KSP complex MapKey 处理。
-- [ ] 由真实 r2 `framework-res.apk` 重建 SysUISdk，补齐 5 个 large-screen dimens 和 `customColorSurfaceEffect4`。
+- [x] 由 AOSP r2 values + stable resource IDs 经 AAPT2 生成并合并 resource API bridge，补齐 5 个 large-screen dimens 和 `customColorSurfaceEffect4`。
 - [ ] 重新运行 `:SystemUI-core:compileDebugKotlin`、Debug/Release APK 和完整测试门。
 
 当前 blocker 与 artifact 要求见 `docs/issues/2026-12-14-r1-to-r2-migration.md`。

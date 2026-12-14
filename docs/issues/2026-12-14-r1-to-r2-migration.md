@@ -52,3 +52,12 @@ Gradle 构建并修复由新基线引入的问题。本次不 push。
   输出为准。
 - 本机没有用于重新生成 AOSP 非 SystemUI jar/AAR 的完整 `out/` 产物；若迁移后
   出现新的非源码依赖缺失，按规则 H 停止并向用户说明。
+
+## 策略变更（2026-12-14）
+
+用户确认改为直接反向适配到 r2：不再等待 partial clone 的历史 blob，也不再执行
+逐笔内容重放。改用 AOSP r2 当前 checkout 的最终树作为唯一内容源，按项目现有
+owner 映射一次性删除 EXTRA、补齐 MISSING、覆盖 MODIFIED。AOSP 提交 ledger
+仍保留在 `/tmp/sysui_sync/` 供历史对账，但不作为本次文件写入来源。
+
+策略变更前的逐笔尝试已清理，没有将其部分结果混入本次快照同步。

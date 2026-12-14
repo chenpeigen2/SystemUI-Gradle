@@ -194,6 +194,8 @@ RES_MAPPINGS = [
     ("customization/clocks/common/res", "SystemUI-clocks-common/res"),
     ("accessibility/accessibilitymenu/res", "SystemUI-accessibility-floatingmenu-res/res"),
     ("pods/agenticon/ui/src/res", "SystemUI-agenticon-ui-res/res"),
+    ("pods/apps/apppicker/res", "SystemUI-apppicker-res/res"),
+    ("pods/bouncer_copy/shared/res", "SystemUI-bouncer-copy-shared-res/res"),
 ]
 
 

@@ -77,6 +77,10 @@ The full captured output is `/tmp/sysui_sync/r2-compile-20261215-1.log`.
   navigation/mechanics API differences, new SystemUI pod AIDL/resource inputs,
   and several r2 platform API signatures; the captured output is
   `/tmp/sysui_sync/r2-core-compile-20261215-13-explicit-flags.log`.
+- Added exact r2 resource-owner modules for `pods/agenticon/ui`,
+  `pods/apps/apppicker`, and `pods/bouncer_copy/shared`, plus production pod
+  AIDL roots. This removes the previous namespace/source-owner mismatch without
+  copying resources into `SystemUI-res`.
 - After composing the generated r2 flags and framework classes into the local
   SysUISdk `android.jar`, platform class shadowing errors were reduced, but the
   core compile still has real r2 pod AIDL/resource and upstream API gaps. The

@@ -202,6 +202,11 @@ android {
             )
             java.srcDirs(r2ProductionPodRoots)
             kotlin.srcDirs(r2ProductionPodRoots)
+            // AOSP r2 pods also own production AIDL roots. Include the same
+            // discovered production directories so AGP generates their real
+            // interfaces before Kotlin/KSP (markup, agenticon, commandqueue,
+            // and screen-record control/markup services).
+            aidl.srcDirs(r2ProductionPodRoots)
             // AOSP 源码里的 .aidl 参与源码编译（规则 S：AIDL 是 SystemUI 自有代码，不用 jar）
             // framework 隐藏接口（android.os.IRemoteCallback）由 SysUISdk 的 framework.aidl 补齐，
             // 见 tools/build_sysuisdk.py（规则 F：非 SystemUI 代码不源码复制）
@@ -272,6 +277,8 @@ dependencies {
     // 项目模块（对齐 AOSP SystemUI-core static_libs）
     api(project(":SystemUI-res"))
     api(project(":SystemUI-agenticon-ui-res"))
+    api(project(":SystemUI-apppicker-res"))
+    api(project(":SystemUI-bouncer-copy-shared-res"))
     api(project(":SystemUI-animation"))
     api(project(":SystemUI-common"))
     api(project(":SystemUI-customization"))

@@ -77,6 +77,10 @@ The full captured output is `/tmp/sysui_sync/r2-compile-20261215-1.log`.
   navigation/mechanics API differences, new SystemUI pod AIDL/resource inputs,
   and several r2 platform API signatures; the captured output is
   `/tmp/sysui_sync/r2-core-compile-20261215-13-explicit-flags.log`.
+- After composing the generated r2 flags and framework classes into the local
+  SysUISdk `android.jar`, platform class shadowing errors were reduced, but the
+  core compile still has real r2 pod AIDL/resource and upstream API gaps. The
+  latest run is `/tmp/sysui_sync/r2-core-compile-20261215-15-structure.log`.
 
 The latest narrow compile command is:
 

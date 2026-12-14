@@ -271,6 +271,7 @@ kotlin {
 dependencies {
     // 项目模块（对齐 AOSP SystemUI-core static_libs）
     api(project(":SystemUI-res"))
+    api(project(":SystemUI-agenticon-ui-res"))
     api(project(":SystemUI-animation"))
     api(project(":SystemUI-common"))
     api(project(":SystemUI-customization"))
@@ -598,6 +599,7 @@ dependencies {
     implementation(libs.androidx.media3.session)
     // Compose 1.11.4（公网最高保留 ExperimentalAnimatableApi 的版本）
     api(libs.androidx.activity.compose)  // api（Task 073）：Dagger 签名引 ComponentActivity
+    implementation(libs.androidx.navigation.compose)
     // api（Task 073）：core 内 Dagger 组件（ScreenCaptureUiComponent 等签名引
     // compose 类型），application KSP 需传递可见
     api(libs.compose.runtime)

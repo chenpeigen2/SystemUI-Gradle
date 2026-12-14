@@ -193,6 +193,7 @@ RES_MAPPINGS = [
     ("customization/res", "SystemUI-customization/res"),
     ("customization/clocks/common/res", "SystemUI-clocks-common/res"),
     ("accessibility/accessibilitymenu/res", "SystemUI-accessibility-floatingmenu-res/res"),
+    ("pods/agenticon/ui/src/res", "SystemUI-agenticon-ui-res/res"),
 ]
 
 

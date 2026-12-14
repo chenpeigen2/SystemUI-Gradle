@@ -1,7 +1,7 @@
 # Current State（唯一完整实时技术状态）
 
 > **Owner**: 本文件是项目**唯一完整实时技术状态 owner**。其他文档（PLAN/README/AGENTS/CHARTER/STATE）只链接或摘要，不复制完整状态。`docs/HANDOFF.md` 已于 2026-10-04 删除；接手入口见 `docs/README.md` → `AGENTS.md` → 本文件 → `PLAN.md`。
-> **Last verified**: 2026-12-15（AOSP `android-17.0.0_r2` 源码/资源已按 Gradle owner 直接反向适配；对齐 strict exit 0。r2 flags/AIDL/tunable/framework API 和外部 artifact 已接入，core KSP 已通过，Compose 单模块已通过；core Kotlin 仍有上游 API、pod AIDL/resource 和少量源码兼容错误，Debug/Release 与 SysUISdk r2 发布仍待继续。）
+> **Last verified**: 2026-12-15（AOSP `android-17.0.0_r2` 源码/资源已按 Gradle owner 直接反向适配；对齐 strict exit 0。r2 flags/AIDL/tunable/framework API、PersonalContext 和外部 artifact 已接入，core KSP 与 Compose 单模块已通过；core Kotlin 仍有 pod AIDL/resource、Compose/Mechanics 上游 API 和少量 framework signature 错误，Debug/Release 与 SysUISdk r2 发布仍待继续。）
 > 此前：2026-09-09 项目完成（tag `v1.0.0-android-17.0.0_r1` + GitHub Release；C6 Task 108；Task 079 won't-do）；2026-09-06 双 variant runtime 终验 PASS（详见 `docs/architecture/2026-09-06-fresh-instance-dual-variant-validation.md`）。
 > **Update triggers**: 任何 merge 改变了 build/test/blocker/toolchain/当前下一步 → 必须更新本文件（见 `docs/README.md` 维护触发条件表）
 

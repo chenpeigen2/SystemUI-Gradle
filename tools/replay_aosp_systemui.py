@@ -122,7 +122,8 @@ def _parse_raw_log(raw_log: Path) -> list[Operation]:
 
 
 def _git_show(aosp_root: Path, commit: str, path: str) -> bytes:
-    spec = f"{commit}:packages/SystemUI/{path}"
+    tree_path = path if path.startswith("packages/SystemUI/") else f"packages/SystemUI/{path}"
+    spec = f"{commit}:{tree_path}"
     result = subprocess.run(
         ["git", "-C", str(aosp_root), "show", spec],
         check=True,

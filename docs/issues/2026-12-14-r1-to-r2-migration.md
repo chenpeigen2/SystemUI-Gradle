@@ -74,3 +74,19 @@ owner 映射一次性删除 EXTRA、补齐 MISSING、覆盖 MODIFIED。AOSP 提�
   需要按 CONV_DEL 标记非 default 变体。
 - `SystemUI-animation`：r2 新增源码引用 Compose runtime/snapshot、animationlib
   新资源和 API；当前 Gradle 模块仍缺对应 Compose 依赖/资源闭包。
+
+## 当前 blocker（2026-12-14）
+
+补齐 dimens API、Compose runtime 和 product bool 标记后，资源任务已不再报告
+`config.xml` 重复资源。当前 `SystemUI-animation:compileDebugKotlin` 只剩 4 个
+r2 aconfig 方法缺失：
+
+- `animationLibraryOverrideDialogBackgroundOpacity()`
+- `animationLibrarySharedContainer()`
+- `animationLibrarySpringWobble()`
+- `animationLibraryStableSpringPivot()`
+
+现有 `libs/systemui-flags.jar` 为 r1 产物，不能通过创建 stub 或手写类解决。当前
+本机没有可用于重新生成该 AOSP aconfig jar 的完整 `out/` 产物；需要提供 r2 对应
+的 `com_android_systemui_flags_lib.jar`，或提供完整 AOSP `out/` 后运行现有
+`tools/package_aconfig_jars.py`。按规则 H，在获得真实 artifact 前停止继续改编译绕过。

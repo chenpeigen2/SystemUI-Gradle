@@ -8,6 +8,17 @@
 
 ## 当前路线（有序，完成一项进入下一项）
 
+### 0.1 AOSP android-17.0.0_r2 直接适配（2026-12-14）
+
+- [x] 以 AOSP r2 最终 checkout 按现有 Gradle owner 映射同步源码、AIDL、proto、tunables 和资源。
+- [x] 重新应用 manifest、product variant 和 Thread pre-handler 的 CONV 标记。
+- [x] 接入 r2 新增 `SystemUI-utils-dimens` 模块、Compose runtime 和 animation source roots。
+- [x] `check_source_alignment.py --strict`：文件集全 0，预期 MODIFIED 白名单通过。
+- [ ] 补齐 r2 `com_android_systemui_flags_lib.jar`，解决 4 个 animation library Flags API。
+- [ ] 重新运行 `:SystemUI-core:compileDebugKotlin`、Debug/Release APK 和完整测试门。
+
+当前 blocker 与 artifact 要求见 `docs/issues/2026-12-14-r1-to-r2-migration.md`。
+
 ### 0. 维护期：SysUISdk optional bridge（2026-10-03 → 2026-10-04）
 
 - [x] 保持真实 AOSP class 字节的 SDK optional bridge、公开 useLibrary 接线、生成器回归测试。

@@ -100,7 +100,9 @@ SOURCE_MAPPINGS = [
     M(["src-release"], "SystemUI-core", "src-release", note="ReleaseJavaFiles"),
     M(["compose/features/src"], "SystemUI-core", "compose/features/src"),
     M(["compose/facade/enabled/src"], "SystemUI-core", "compose/facade/enabled/src"),
-    M(["pods"], "SystemUI-core", "pods", note="全部 pods 源码（含 test/testFixtures，与 AOSP 原样对齐）"),
+    M(["pods/util/dimens/src"], "SystemUI-utils-dimens", "src", note="SystemUI dimens API"),
+    M(["pods"], "SystemUI-core", "pods", exclude_prefixes=["util/dimens/src/"],
+      note="全部 pods 源码（含 test/testFixtures，与 AOSP 原样对齐）"),
     # Android 17 r2: compatibility shim is a SystemUI-owned source library.
     M(["compat/src"], "SystemUI-core", "compat/src", note="SystemUICompatLib"),
     # Android 17 r2: tunable definitions are source inputs for generated classes.

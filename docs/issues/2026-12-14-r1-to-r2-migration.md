@@ -61,3 +61,16 @@ owner 映射一次性删除 EXTRA、补齐 MISSING、覆盖 MODIFIED。AOSP 提�
 仍保留在 `/tmp/sysui_sync/` 供历史对账，但不作为本次文件写入来源。
 
 策略变更前的逐笔尝试已清理，没有将其部分结果混入本次快照同步。
+
+## r2 首次 Gradle 编译（2026-12-14）
+
+命令：`./gradlew :SystemUI-core:compileDebugKotlin --console=plain`
+
+- 退出码：1。
+- 源码/资源文件集对齐仍为全 0；CONV 标记后的预期差异为 1 个源码文件和
+  86 个 `res-product` 文件。
+- `SystemUI-res`：`res-product/values/config.xml` 的 product 变体
+  `config_enableLargeScreenScreencapture` 与 default 资源在 AGP/AAPT2 中重复，
+  需要按 CONV_DEL 标记非 default 变体。
+- `SystemUI-animation`：r2 新增源码引用 Compose runtime/snapshot、animationlib
+  新资源和 API；当前 Gradle 模块仍缺对应 Compose 依赖/资源闭包。

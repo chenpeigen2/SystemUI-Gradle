@@ -17,6 +17,10 @@
 <resources>
     <!-- Whether to enable large screen capture. Currently enabled for desktop only. -->
     <bool name="config_enableLargeScreenScreencapture" product="default">false</bool>
-    <bool name="config_enableLargeScreenScreencapture" product="tablet">false</bool>
-    <bool name="config_enableLargeScreenScreencapture" product="desktop">true</bool>
+<!-- CONV_DEL BEGIN [r2] reason: product-variant unsupported by AGP -->
+<!--     <bool name="config_enableLargeScreenScreencapture" product="tablet">false</bool> -->
+<!-- CONV_DEL END -->
+<!-- CONV_DEL BEGIN [r2] reason: product-variant unsupported by AGP -->
+<!--     <bool name="config_enableLargeScreenScreencapture" product="desktop">true</bool> -->
+<!-- CONV_DEL END -->
 </resources>

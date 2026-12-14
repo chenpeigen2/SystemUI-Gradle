@@ -56,6 +56,9 @@ dependencies {
     compileOnly(files("${rootProject.projectDir}/libs/systemui-flags.jar"))
     // com.android.systemui.shared.Flags（aconfig，shared_flags_lib）
     compileOnly(files("${rootProject.projectDir}/libs/systemui-shared-flags.jar"))
+    // AOSP PlatformAnimationLib static_libs: dimens API and Compose runtime.
+    implementation(project(":SystemUI-utils-dimens"))
+    implementation(libs.compose.runtime)
 
     // tier③ 标准第三方（maven 版本依赖）
     implementation(libs.androidx.annotation)

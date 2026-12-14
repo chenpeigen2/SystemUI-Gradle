@@ -46,6 +46,22 @@ android {
     // 排除它们能让 SystemUI-core 主流程（flags/log/settings/dagger/lifecycle）编译通过
     // 而保留所有源代码在目录中，便于将来改进。
     sourceSets {
+        // AOSP r2 added production pods beyond the frozen r1 list below. Discover
+        // only Soong production roots and keep tests/fixtures/previews excluded.
+        val r2ProductionPodRoots = file("pods")
+            .walkTopDown()
+            .filter { dir ->
+                val relative = dir.relativeTo(projectDir).invariantSeparatorsPath
+                val excluded = relative.split('/').any { part ->
+                    part == "test" || part == "tests" || part == "testFixtures" ||
+                        part == "preview" || part == "multivalentTests"
+                }
+                dir.isDirectory && !excluded &&
+                    relative.matches(Regex(".* /src/(api|main|dagger)$".replace(" ", "")))
+            }
+            .toList()
+            .sortedBy { it.relativeTo(projectDir).invariantSeparatorsPath }
+
         getByName("main") {
             // AOSP SystemUI-core 源码根：src + compose/features + compose/facade/enabled + pods
             // 17 bp：pods 生产源按 per-module defaults 并入（ADR 0003 全 pods →
@@ -184,6 +200,8 @@ android {
                 "pods/util/time/src/dagger",
                 "pods/util/time/src/main",
             )
+            java.srcDirs(r2ProductionPodRoots)
+            kotlin.srcDirs(r2ProductionPodRoots)
             // AOSP 源码里的 .aidl 参与源码编译（规则 S：AIDL 是 SystemUI 自有代码，不用 jar）
             // framework 隐藏接口（android.os.IRemoteCallback）由 SysUISdk 的 framework.aidl 补齐，
             // 见 tools/build_sysuisdk.py（规则 F：非 SystemUI 代码不源码复制）

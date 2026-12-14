@@ -20,7 +20,7 @@ material3 = "1.5.0-alpha18"
 # OriginalUnseenKeyguardCoordinator.kt:142 推断 Nothing 编译失败（旧 FAT view_capture.jar
 # 内嵌 AOSP 1.9.0 曾遮蔽它）；用户 2026-08-20 批准钉在最高兼容稳定版 1.10.2（task 035）
 kotlinxCoroutines = "1.10.2"
-dagger = "2.59.2"
+dagger = "2.61"
 guava = "33.4.8-android"
 lottie = "6.6.6"
 constraintlayout = "2.2.2"

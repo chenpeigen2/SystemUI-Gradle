@@ -1,6 +1,6 @@
 # AOSP Android 17 r2 artifact build and compile recovery
 
-> **Correction / revalidation required (2026-12-14 local date):** The
+> **Correction / revalidation required (2026-12-15 local date):** The
 > historical experiment notes below are not release acceptance evidence.
 > The AAPT2 resource experiment used a partial framework resource tree and
 > synthetic test declarations; its assigned IDs have not been matched to an

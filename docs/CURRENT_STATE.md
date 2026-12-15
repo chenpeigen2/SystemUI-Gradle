@@ -1,7 +1,7 @@
 # Current State（唯一完整实时技术状态）
 
 > **Owner**: 本文件是项目**唯一完整实时技术状态 owner**。其他文档（PLAN/README/AGENTS/CHARTER/STATE）只链接或摘要，不复制完整状态。`docs/HANDOFF.md` 已于 2026-10-04 删除；接手入口见 `docs/README.md` → `AGENTS.md` → 本文件 → `PLAN.md`。
-> **Last verified**: 2026-12-15（r2 源码对齐 strict exit 0；全量编译未通过。此前 KSP/Compose 通过依赖未验证的临时 SDK 与 Dagger 修改，不能作为正式构建证据，现已撤回这些绕过并恢复已发布 SDK。真实 r2 framework 构建产物、flags 配置和依赖闭包仍需验证；Debug/Release 与 SysUISdk r2 未发布。）
+> **Last verified**: 2026-12-15（r2 源码对齐 strict exit 0；全量编译未通过。此前 KSP/Compose 通过依赖未验证的临时 SDK 与 Dagger 修改，不能作为正式构建证据，现已撤回这些绕过并恢复已发布 SDK。官方 `platform-37.0_r02.zip` 已下载并验证为公开 SDK 底座，但不含 r2 私有 framework-res symbols；真实 AOSP r2 framework 构建产物、flags 配置和依赖闭包仍需验证；Debug/Release 与 SysUISdk r2 未发布。）
 > 此前：2026-09-09 项目完成（tag `v1.0.0-android-17.0.0_r1` + GitHub Release；C6 Task 108；Task 079 won't-do）；2026-09-06 双 variant runtime 终验 PASS（详见 `docs/architecture/2026-09-06-fresh-instance-dual-variant-validation.md`）。
 > **Update triggers**: 任何 merge 改变了 build/test/blocker/toolchain/当前下一步 → 必须更新本文件（见 `docs/README.md` 维护触发条件表）
 

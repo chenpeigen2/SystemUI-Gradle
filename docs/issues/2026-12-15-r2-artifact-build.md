@@ -1,5 +1,21 @@
 # AOSP Android 17 r2 artifact build and compile recovery
 
+> **Correction / revalidation required (2026-12-14 local date):** The
+> historical experiment notes below are not release acceptance evidence.
+> The AAPT2 resource experiment used a partial framework resource tree and
+> synthetic test declarations; its assigned IDs have not been matched to an
+> r2 `framework-res.apk`. Its SDK changes have been reverted and its jar
+> removed. The Dagger overlay changed `getOnlyElement` to `getFirst` and
+> `Optional.of` to `ofNullable`; an empty key can therefore be interpreted as
+> an unwrapped annotation rather than the intended enum key. The overlay and
+> `unwrapValue=false` source edits have been removed. KSP success under that
+> overlay did not establish a valid Dagger graph. The r2 ACE compat jar and
+> visualizer AAR have 27 duplicate classes. Generated flags and other manually
+> assembled jars remain provisional until AOSP release configuration,
+> runtime closure, provenance and regeneration are verified. The local SDK
+> `android.jar` is restored to SHA-256
+> `e13d398243f4e9454871aede10e1d6577a65a5264a4d6d00d212c8bac762499b`.
+
 ## Background
 
 The SystemUI source and resource trees have been directly aligned to the AOSP

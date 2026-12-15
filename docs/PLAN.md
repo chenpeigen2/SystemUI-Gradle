@@ -14,9 +14,10 @@
 - [x] 重新应用 manifest、product variant 和 Thread pre-handler 的 CONV 标记。
 - [x] 接入 r2 新增 `SystemUI-utils-dimens` 模块、Compose runtime 和 animation source roots。
 - [x] `check_source_alignment.py --strict`：文件集全 0，预期 MODIFIED 白名单通过。
-- [x] 补齐 r2 `com_android_systemui_flags_lib.jar`，解决 4 个 animation library Flags API。
-- [x] 接入 r2 unfold AIDL 生成顺序、scene flags/tunable、clock API、shared/Launcher3 flags，并修复 Dagger KSP complex MapKey 处理。
-- [x] 由 AOSP r2 values + stable resource IDs 经 AAPT2 生成并合并 resource API bridge，补齐 5 个 large-screen dimens 和 `customColorSurfaceEffect4`。
+- [ ] 校验并以真实 AOSP r2 构建配置重新生成 flags（当前实验 jar 的 flag storage 索引和发布配置尚未验证）。
+- [ ] 验证 unfold AIDL、scene/tunable、clock、shared/Launcher3 接线；以不改变 enum map key 语义的方法修复 Dagger/KSP。
+- [ ] 获取或构建真实 r2 `framework-res.apk` 和 framework 编译产物，以生成器重建 SysUISdk。此前不完整资源集生成的 ID 已证据不足，不可作为 r2 ID 使用。
+- [ ] 更新 r2 ACE AAR 并消除 `r2-ace-common-compat.jar` 与现有 visualizer AAR 的 27 个重复类。
 - [ ] 重新运行 `:SystemUI-core:compileDebugKotlin`、Debug/Release APK 和完整测试门。
 
 当前 blocker 与 artifact 要求见 `docs/issues/2026-12-14-r1-to-r2-migration.md`。

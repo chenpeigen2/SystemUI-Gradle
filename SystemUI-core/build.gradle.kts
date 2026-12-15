@@ -587,14 +587,6 @@ dependencies {
     // Dagger：KSP 生成 DaggerReferenceGlobalRootComponent 等（对齐 AOSP plugins: ["dagger2-compiler"]）
     // Dagger 2.59.2：useBindingGraphFix 自 2.58 起默认启用，无需手动配置 ksp{} arg
     implementation(libs.dagger)
-    // Complex map keys require AutoValue's generated annotation proxy.
-    compileOnly("com.google.auto.value:auto-value-annotations:1.11.1")
-    ksp("com.google.auto.value:auto-value:1.11.1")
-    // Dagger 2.61's KSP adapter still calls getOnlyElement() on Kotlin enum
-    // MapKey metadata. This build-time overlay changes only that lookup to a
-    // tolerant first-element read; the official Dagger implementation and
-    // generated binding semantics remain otherwise unchanged.
-    ksp(files("${rootProject.projectDir}/libs/dagger-compiler-mapkeys-overlay.jar"))
     ksp(libs.dagger.compiler)
 
     // 第三方库

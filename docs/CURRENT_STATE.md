@@ -1,7 +1,7 @@
 # Current State（唯一完整实时技术状态）
 
 > **Owner**: 本文件是项目**唯一完整实时技术状态 owner**。其他文档（PLAN/README/AGENTS/CHARTER/STATE）只链接或摘要，不复制完整状态。`docs/HANDOFF.md` 已于 2026-10-04 删除；接手入口见 `docs/README.md` → `AGENTS.md` → 本文件 → `PLAN.md`。
-> **Last verified**: 2026-12-15（AOSP `android-17.0.0_r2` 源码/资源已按 Gradle owner 直接反向适配；对齐 strict exit 0。r2 flags/AIDL/tunable/framework API、PersonalContext 和外部 artifact 已接入，core KSP 与 Compose 单模块已通过；core Kotlin 仍有 pod AIDL/resource、Compose/Mechanics 上游 API 和少量 framework signature 错误，Debug/Release 与 SysUISdk r2 发布仍待继续。）
+> **Last verified**: 2026-12-14（r2 源码对齐 strict exit 0；全量编译未通过。此前 KSP/Compose 通过依赖未验证的临时 SDK 与 Dagger 修改，不能作为正式构建证据，现已撤回这些绕过并恢复已发布 SDK。真实 r2 framework 构建产物、flags 配置和依赖闭包仍需验证；Debug/Release 与 SysUISdk r2 未发布。）
 > 此前：2026-09-09 项目完成（tag `v1.0.0-android-17.0.0_r1` + GitHub Release；C6 Task 108；Task 079 won't-do）；2026-09-06 双 variant runtime 终验 PASS（详见 `docs/architecture/2026-09-06-fresh-instance-dual-variant-validation.md`）。
 > **Update triggers**: 任何 merge 改变了 build/test/blocker/toolchain/当前下一步 → 必须更新本文件（见 `docs/README.md` 维护触发条件表）
 
@@ -59,7 +59,7 @@ SettingsTheme 根因与修复见
 | `libs/` 产物 | ✅ 107 文件全部由 `tools/` 脚本从 AOSP-17 再生（C2 102 + C4a 新增 5）；17-vintage 坐标以 2.0.0 为基线，C4b/C4c 修正的 WM-Shell/SettingsLib 产物已升 2.0.1 |
 | SysUISdk | ✅ **r2 已发布**（`sysuisdk-android-17.0.0_r1-r2`）；本机 live `Pkg.Revision=2` + optional bridge |
 | 设备/模拟器 | 关闭（C6 为静态收口）。2026-09-06 终验证据仍有效；维护期未重跑设备部署 |
-| 当前状态 | AOSP r2 源码快照已适配（commit `c54824e7`）；r2 animation/unfold/compose/customization/shared 编译路径已分别通过，core KSP 已通过 Dagger 兼容接线；core Kotlin 已进入真实源码/API 错误阶段，主模块和 APK 双 variant 尚未通过。 |
+| 当前状态 | AOSP r2 源码快照已适配（commit `c54824e7`）；主模块和 APK 双 variant 尚未通过。临时 SDK 的私有资源 ID 未经 r2 产物验证，Dagger overlay 改变 key 处理语义，两者已撤回；ACE 实验 jar 与旧 AAR 有 27 个重复类，需重建依赖闭包。 |
 
 16 时代 R8 missing refs 轨迹（140 → 126 → … → 1 → 0，Task 044 收口）与 16 时代双 runtime 闭环均为历史证据，保留于本文件历史段落；17 重对齐后的 Release 闭环归 task074 重做。
 

@@ -33,5 +33,4 @@ interface WallpaperPresentationFactory {
 }
 
 /** Key for multibinding [WallpaperPresentationFactory]s. */
-@MapKey(unwrapValue = false)
-annotation class WallpaperPresentationTypeKey(val value: WallpaperPresentationType)
+@MapKey annotation class WallpaperPresentationTypeKey(val value: WallpaperPresentationType)

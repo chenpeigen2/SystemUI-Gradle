@@ -16,6 +16,18 @@
 > `android.jar` is restored to SHA-256
 > `e13d398243f4e9454871aede10e1d6577a65a5264a4d6d00d212c8bac762499b`.
 
+## Official SDK base discovery
+
+The official Google SDK package `platform-37.0_r02.zip` was downloaded from
+the Tencent mirror and passed `unzip -tq`. Its SHA-256 is
+`840b23e827f96e64aea4c89a1194aac3dc5f6bad37edb231c5c795d890330e8d`.
+The contained public `android.jar` SHA-256 is
+`bf1b4387cc7ca94fc6ef684f040d9d16fbf16248e181819f020736ea2053f177`, equal to
+the installed public `android-37.0` SDK. It has no
+`large_screen_container_*` or `customColorSurfaceEffect4` private
+`com.android.internal.R` symbols, so it is a valid public SDK base but not a
+replacement for the AOSP r2 `framework-res.apk` input.
+
 ## Background
 
 The SystemUI source and resource trees have been directly aligned to the AOSP

@@ -185,10 +185,14 @@ public class SystemUIApplicationImpl extends SystemUIApplication implements
             ValueAnimator.setIsTraceNameRequired(true);
         }
         Animator.setPostNotifyEndListenerEnabled(true);
+        // CONV_MOD BEGIN [qpr2] reason: AOSP external/lottie carries an AOSP-only patch
+        // LottieConfig.Builder.setEnableLightTracing(boolean) not in Maven Central lottie 6.6.6.
         Lottie.initialize(
                 new LottieConfig.Builder()
-                        .setEnableLightTracing(Build.IS_DEBUGGABLE)
+                        // .setEnableLightTracing(Build.IS_DEBUGGABLE)
+                        .setEnableSystraceMarkers(Build.IS_DEBUGGABLE)
                         .build());
+        // CONV_MOD END
 
         if (mProcessWrapper.isSystemUser()) {
             IntentFilter bootCompletedFilter = new

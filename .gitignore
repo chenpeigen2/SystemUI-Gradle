@@ -1,0 +1,96 @@
+# macOS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+
+# Linux
+*~
+.#*
+.swp
+.swo
+
+# Windows / 跨系统冗余
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# Android 构建产物 & 缓存
+build/
+out/
+bin/
+gen/
+obj/
+intermediates/
+
+# Gradle 相关
+.gradle/
+build/
+
+local.properties
+
+# IDE 配置
+# Android Studio / IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# VS Code
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+*.code-workspace
+.history/
+.tern-project
+.devcontainer/
+
+# cursor
+.cursor/
+
+# windsurf
+.windsurf/
+
+# gsd
+.planning/
+
+# 临时文件与日志
+captures
+*.log
+*.tmp
+*.bak
+.env
+.env.local
+*.patch
+*.diff
+*.orig
+.repo/
+.ccache/
+.kotlin/
+
+# Gradle project additions
+**/build/
+# libs/ (jars + aars + local Maven repo) is committed to git since 2026-08-12
+# so a fresh clone builds without regenerating AOSP artifacts.
+!libs/
+!libs/**/*.jar
+!libs/**/*.aar
+!libs/**/*.pom
+!libs/**/*.module
+!gradle/wrapper/gradle-wrapper.jar
+res-gradle/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Python tooling (uv) 运行产物；uv.lock 需提交以保证可复现，不忽略
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# Release packaging output（GitHub Releases 资产，不入库）
+dist/

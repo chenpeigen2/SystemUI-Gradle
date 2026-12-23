@@ -1,0 +1,2 @@
+# Set to your local Android SDK path (must contain platforms/android-SysUISdk)
+sdk.dir=/path/to/Android/Sdk

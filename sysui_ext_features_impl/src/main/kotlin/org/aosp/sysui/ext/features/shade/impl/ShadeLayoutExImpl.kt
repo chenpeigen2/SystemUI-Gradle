@@ -13,22 +13,31 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.android.systemui.addon.shade.impl
+package org.aosp.sysui.ext.features.shade.impl
 
-import com.android.systemui.addon.shade.ShadeDimension
-import com.android.systemui.addon.shade.ShadeHorizontalPosition
-import com.android.systemui.addon.shade.ShadeLayoutAddon
-import com.android.systemui.addon.shade.ShadeLayoutMode
-import com.android.systemui.addon.shade.ShadeLayoutPolicy
-import com.android.systemui.addon.shade.ShadeLayoutRequest
-import com.android.systemui.addon.shade.ShadeSurface.NOTIFICATIONS
+import org.aosp.sysui.ext.features.shade.ShadeDimension
+import org.aosp.sysui.ext.features.shade.ShadeHorizontalPosition
+import org.aosp.sysui.ext.features.shade.ShadeLayoutEx
+import org.aosp.sysui.ext.features.shade.ShadeLayoutMode
+import org.aosp.sysui.ext.features.shade.ShadeLayoutPolicy
+import org.aosp.sysui.ext.features.shade.ShadeLayoutRequest
+import org.aosp.sysui.ext.features.shade.ShadeSurface.NOTIFICATIONS
+import org.aosp.sysui.ext.runtime.ExtLifecycleController
 import javax.inject.Inject
 
 /** Full-screen container policy for Dual and Split shade, with no change to legacy Single shade. */
-class FullscreenShadeLayoutAddon @Inject constructor() : ShadeLayoutAddon {
+class ShadeLayoutExImpl @Inject constructor() : ShadeLayoutEx {
+    private val lifecycle = ExtLifecycleController()
+
+    override fun start() {
+        lifecycle.start()
+    }
+
+    override fun close() {
+        lifecycle.close()
+    }
+
     override fun layoutFor(request: ShadeLayoutRequest): ShadeLayoutPolicy {
-        // Implementations can inspect request.container (the real SystemUI object passed by the
-        // caller), request.availableWidthPx and request.isFullWidthMode.
         return when (request.mode) {
             ShadeLayoutMode.DUAL ->
                 ShadeLayoutPolicy(

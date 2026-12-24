@@ -13,7 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.android.systemui.addon.shade
+package org.aosp.sysui.ext.features.shade
+
+import org.aosp.sysui.ext.api.ExtLifecycle
 
 /** The independently rendered shade surface whose container size is being resolved. */
 enum class ShadeSurface {
@@ -57,22 +59,24 @@ data class ShadeLayoutPolicy(
     }
 }
 
-/** Rich input passed to the addon. */
+/** Strongly-typed input passed to [ShadeLayoutEx] without untyped host containers. */
 data class ShadeLayoutRequest(
     val surface: ShadeSurface,
     val mode: ShadeLayoutMode,
-    /**
-     * Optional real SystemUI object associated with this request, such as a dimensions object,
-     * ViewModel, Context or View. Implementations can inspect it with their own type knowledge.
-     */
-    val container: Any? = null,
     /** Current available width in pixels for this shade surface, if known. */
     val availableWidthPx: Int = 0,
     /** Whether the active shade mode is already full-width by SystemUI's own configuration. */
     val isFullWidthMode: Boolean = true,
 )
 
-/** Extension point for resolving shade container sizing without exposing Compose or View types. */
-fun interface ShadeLayoutAddon {
-    fun layoutFor(request: ShadeLayoutRequest): ShadeLayoutPolicy
+/**
+ * Extension contract for resolving shade container sizing without exposing Compose or View types.
+ * Default implementation preserves native AOSP behavior.
+ */
+interface ShadeLayoutEx : ExtLifecycle {
+    fun layoutFor(request: ShadeLayoutRequest): ShadeLayoutPolicy = ShadeLayoutPolicy.ORIGINAL
+
+    companion object {
+        @JvmField val EMPTY: ShadeLayoutEx = object : ShadeLayoutEx {}
+    }
 }

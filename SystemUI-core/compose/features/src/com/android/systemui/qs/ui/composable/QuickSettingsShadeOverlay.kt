@@ -95,14 +95,14 @@ import com.android.compose.modifiers.thenIf
 import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.internal.jank.Cuj
 import com.android.internal.jank.InteractionJankMonitor
-// CONV_ADD BEGIN: shade-layout-addon
-import com.android.systemui.addon.shade.ShadeDimension
-import com.android.systemui.addon.shade.ShadeLayoutAddon
-import com.android.systemui.addon.shade.ShadeLayoutMode.DUAL
-import com.android.systemui.addon.shade.ShadeLayoutPolicy
-import com.android.systemui.addon.shade.ShadeLayoutRequest
-import com.android.systemui.addon.shade.ShadeSurface.QUICK_SETTINGS
-// CONV_ADD END: shade-layout-addon
+// CONV_ADD BEGIN: shade-ext
+import org.aosp.sysui.ext.features.shade.ShadeDimension
+import org.aosp.sysui.ext.features.shade.ShadeLayoutEx
+import org.aosp.sysui.ext.features.shade.ShadeLayoutMode.DUAL
+import org.aosp.sysui.ext.features.shade.ShadeLayoutPolicy
+import org.aosp.sysui.ext.features.shade.ShadeLayoutRequest
+import org.aosp.sysui.ext.features.shade.ShadeSurface.QUICK_SETTINGS
+// CONV_ADD END: shade-ext
 import com.android.systemui.Flags
 import com.android.systemui.blur.ui.composable.blur
 import com.android.systemui.brightness.ui.compose.BrightnessSliderContainer
@@ -150,9 +150,6 @@ import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.Au
 import com.android.systemui.volume.panel.component.volume.ui.composable.VolumeSlider
 import com.android.systemui.volume.panel.component.volume.ui.composable.VolumeSliderDimensions
 import dagger.Lazy
-// CONV_ADD BEGIN: shade-layout-addon
-import java.util.Optional
-// CONV_ADD END: shade-layout-addon
 import javax.inject.Inject
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
@@ -167,9 +164,9 @@ constructor(
     private val quickSettingsContainerViewModelFactory: QuickSettingsContainerViewModel.Factory,
     private val notificationStackScrollView: Lazy<NotificationScrollView>,
     private val notificationsPlaceholderViewModelFactory: NotificationsPlaceholderViewModel.Factory,
-    // CONV_ADD BEGIN: shade-layout-addon
-    private val shadeLayoutAddon: Optional<ShadeLayoutAddon>,
-    // CONV_ADD END: shade-layout-addon
+    // CONV_ADD BEGIN: shade-ext
+    private val shadeLayoutEx: ShadeLayoutEx,
+    // CONV_ADD END: shade-ext
 ) : Overlay {
 
     override val key = Overlays.QuickSettingsShade
@@ -193,12 +190,10 @@ constructor(
             rememberViewModel("QuickSettingsShadeOverlayContent", key = coroutineScope) {
                 contentViewModelFactory.create(coroutineScope)
             }
-        // CONV_ADD BEGIN: shade-layout-addon
+        // CONV_ADD BEGIN: shade-ext
         val layoutPolicy =
-            shadeLayoutAddon
-                .map { addon -> addon.layoutFor(ShadeLayoutRequest(QUICK_SETTINGS, DUAL, contentViewModel)) }
-                .orElse(ShadeLayoutPolicy.ORIGINAL)
-        // CONV_ADD END: shade-layout-addon
+            shadeLayoutEx.layoutFor(ShadeLayoutRequest(QUICK_SETTINGS, DUAL))
+        // CONV_ADD END: shade-ext
         val useBrightnessMirrorInOverlay = useBrightnessMirrorInOverlay()
         val quickSettingsContainerViewModel =
             rememberViewModel("QuickSettingsShadeOverlayContainer") {

@@ -50,11 +50,6 @@ include(":SystemUI-compose")
 include(":SystemUI-accessibility-floatingmenu-res")
 include(":SystemUI-utils-kairos")
 
-// Product addon extensions. These modules are intentionally separate from the AOSP source mirror.
-include(":addon_interface")
-include(":addon_impl")
-include(":addon_dagger")
-
 // SysUI Ext Framework (reusable modernized OPPO-style decoupling framework, AOSP-mirror-free)
 include(":sysui_ext_api")
 include(":sysui_ext_runtime")

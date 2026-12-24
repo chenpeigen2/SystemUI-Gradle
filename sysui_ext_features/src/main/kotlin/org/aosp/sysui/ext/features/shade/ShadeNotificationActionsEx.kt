@@ -13,11 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.android.systemui.addon.shade
+package org.aosp.sysui.ext.features.shade
+
+import org.aosp.sysui.ext.api.ExtLifecycle
 
 /** Placement of the OPPO-style X clear-all button. */
 enum class ClearAllButtonPlacement {
-    /** Keep native footer buttons and do not draw the addon X button. */
+    /** Keep native footer buttons and do not draw the extension X button. */
     ORIGINAL,
 
     /** Portrait placement: bottom center above the navigation bar. */
@@ -43,17 +45,23 @@ data class ShadeNotificationActionsSpec(
     }
 }
 
-/** Request passed to [ShadeNotificationActionsAddon], including a real SystemUI object if desired. */
+/** Strongly-typed request passed to [ShadeNotificationActionsEx] without untyped host containers. */
 data class ShadeNotificationActionsRequest(
     val mode: ShadeLayoutMode,
     val isUnlocked: Boolean,
     val isLandscape: Boolean,
     val isFullWidthMode: Boolean = true,
-    /** Real SystemUI object (View, ViewModel, Context, etc.) available to the implementation. */
-    val container: Any? = null,
 )
 
-/** Extension point for notification-center clear-all and settings entry actions. */
-fun interface ShadeNotificationActionsAddon {
-    fun actionsFor(request: ShadeNotificationActionsRequest): ShadeNotificationActionsSpec
+/**
+ * Extension contract for notification-center clear-all and settings entry actions.
+ * Default implementation preserves native AOSP footer behavior.
+ */
+interface ShadeNotificationActionsEx : ExtLifecycle {
+    fun actionsFor(request: ShadeNotificationActionsRequest): ShadeNotificationActionsSpec =
+        ShadeNotificationActionsSpec.DEFAULT
+
+    companion object {
+        @JvmField val EMPTY: ShadeNotificationActionsEx = object : ShadeNotificationActionsEx {}
+    }
 }

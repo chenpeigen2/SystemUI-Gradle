@@ -65,10 +65,10 @@ import com.android.mechanics.behavior.VerticalExpandContainerSpec
 import com.android.mechanics.behavior.verticalExpandContainerBackground
 import com.android.mechanics.compose.modifier.motionDriver
 import com.android.mechanics.compose.modifier.rememberMotionDriverState
-// CONV_ADD BEGIN: shade-layout-addon
-import com.android.systemui.addon.shade.ShadeDimension
-import com.android.systemui.addon.shade.ShadeLayoutPolicy
-// CONV_ADD END: shade-layout-addon
+// CONV_ADD BEGIN: shade-ext
+import org.aosp.sysui.ext.features.shade.ShadeDimension
+import org.aosp.sysui.ext.features.shade.ShadeLayoutPolicy
+// CONV_ADD END: shade-ext
 import com.android.systemui.qs.ui.composable.TileRevealFlag
 import com.android.systemui.res.R
 import com.android.systemui.scene.ui.composable.OverlayPanel.Colors

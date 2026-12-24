@@ -98,14 +98,14 @@ import com.android.systemui.log.table.Diffable
 import com.android.systemui.log.table.TableLogBuffer
 import com.android.systemui.log.table.TableRowLogger
 import com.android.systemui.log.table.logDiffsForTable
-// CONV_ADD BEGIN: shade-layout-addon
-import com.android.systemui.addon.shade.ShadeHorizontalPosition
-import com.android.systemui.addon.shade.ShadeLayoutAddon
-import com.android.systemui.addon.shade.ShadeLayoutMode
-import com.android.systemui.addon.shade.ShadeLayoutPolicy
-import com.android.systemui.addon.shade.ShadeLayoutRequest
-import com.android.systemui.addon.shade.ShadeSurface
-// CONV_ADD END: shade-layout-addon
+// CONV_ADD BEGIN: shade-ext
+import org.aosp.sysui.ext.features.shade.ShadeHorizontalPosition
+import org.aosp.sysui.ext.features.shade.ShadeLayoutEx
+import org.aosp.sysui.ext.features.shade.ShadeLayoutMode
+import org.aosp.sysui.ext.features.shade.ShadeLayoutPolicy
+import org.aosp.sysui.ext.features.shade.ShadeLayoutRequest
+import org.aosp.sysui.ext.features.shade.ShadeSurface
+// CONV_ADD END: shade-ext
 import com.android.systemui.media.controls.domain.pipeline.MediaDataManager
 import com.android.systemui.media.controls.shared.model.MediaData
 import com.android.systemui.notifications.ui.NotificationPlaceholderStateStorage
@@ -142,9 +142,6 @@ import com.android.systemui.utils.coroutines.flow.flatMapLatestConflated
 import com.android.systemui.utils.coroutines.flow.transformLatestConflated
 import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
 import dagger.Lazy
-// CONV_ADD BEGIN: shade-layout-addon
-import java.util.Optional
-// CONV_ADD END: shade-layout-addon
 import javax.inject.Inject
 import kotlin.math.round
 import kotlinx.coroutines.CoroutineDispatcher
@@ -182,9 +179,9 @@ class SharedNotificationContainerViewModel
 @Inject
 constructor(
     private val interactor: SharedNotificationContainerInteractor,
-    // CONV_ADD BEGIN: shade-layout-addon
-    private val shadeLayoutAddon: Optional<ShadeLayoutAddon>,
-    // CONV_ADD END: shade-layout-addon
+    // CONV_ADD BEGIN: shade-ext
+    private val shadeLayoutEx: ShadeLayoutEx,
+    // CONV_ADD END: shade-ext
     dumpManager: DumpManager,
     @Application applicationScope: CoroutineScope,
     @Background private val backgroundDispatcher: CoroutineDispatcher,
@@ -336,19 +333,14 @@ constructor(
                         //                            }
                         val shadePolicy =
                             if (shadeMode is Dual) {
-                                shadeLayoutAddon
-                                    .map { addon ->
-                                        addon.layoutFor(
-                                            ShadeLayoutRequest(
-                                                surface = ShadeSurface.NOTIFICATIONS,
-                                                mode = ShadeLayoutMode.DUAL,
-                                                container = context,
-                                                availableWidthPx = context.resources.displayMetrics.widthPixels,
-                                                isFullWidthMode = shadeModeInteractor.isFullWidthShade,
-                                            )
-                                        )
-                                    }
-                                    .orElse(ShadeLayoutPolicy.ORIGINAL)
+                                shadeLayoutEx.layoutFor(
+                                    ShadeLayoutRequest(
+                                        surface = ShadeSurface.NOTIFICATIONS,
+                                        mode = ShadeLayoutMode.DUAL,
+                                        availableWidthPx = context.resources.displayMetrics.widthPixels,
+                                        isFullWidthMode = shadeModeInteractor.isFullWidthShade,
+                                    )
+                                )
                             } else {
                                 ShadeLayoutPolicy.ORIGINAL
                             }

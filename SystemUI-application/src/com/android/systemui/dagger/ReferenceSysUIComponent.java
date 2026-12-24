@@ -16,9 +16,9 @@
 
 package com.android.systemui.dagger;
 
-// CONV_ADD BEGIN: shade-layout-addon
-import com.android.systemui.addon.shade.dagger.AddonDaggerModule;
-// CONV_ADD END: shade-layout-addon
+// CONV_ADD BEGIN: shade-ext
+import org.aosp.sysui.ext.bridge.ShadeExtAospBridgeModule;
+// CONV_ADD END: shade-ext
 import com.android.systemui.bundle.aosp.PodModulePhoneAosp;
 import com.android.systemui.bundle.core.PodModuleCore;
 import com.android.systemui.bundle.legacy.PodModuleLegacy;
@@ -39,9 +39,9 @@ import dagger.Subcomponent;
 @SysUISingleton
 @Subcomponent(
         modules = {
-            // CONV_ADD BEGIN: shade-layout-addon
-            AddonDaggerModule.class,
-            // CONV_ADD END: shade-layout-addon
+            // CONV_ADD BEGIN: shade-ext
+            ShadeExtAospBridgeModule.class,
+            // CONV_ADD END: shade-ext
             DefaultComponentBinder.class,
             DependencyProvider.class,
             MultiUserUtilsModule.class,

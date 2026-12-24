@@ -22,12 +22,11 @@ import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.internal.logging.MetricsLogger
 import com.android.internal.logging.nano.MetricsProto
 import com.android.systemui.animation.Expandable
-// CONV_ADD BEGIN: shade-layout-addon
-import com.android.systemui.addon.shade.ShadeLayoutMode
-import com.android.systemui.addon.shade.ShadeNotificationActionsAddon
-import com.android.systemui.addon.shade.ShadeNotificationActionsRequest
-import com.android.systemui.addon.shade.ShadeNotificationActionsSpec
-// CONV_ADD END: shade-layout-addon
+// CONV_ADD BEGIN: shade-ext
+import org.aosp.sysui.ext.features.shade.ShadeLayoutMode
+import org.aosp.sysui.ext.features.shade.ShadeNotificationActionsEx
+import org.aosp.sysui.ext.features.shade.ShadeNotificationActionsRequest
+// CONV_ADD END: shade-ext
 import com.android.systemui.common.ui.ConfigurationState
 import com.android.systemui.common.ui.view.setImportantForAccessibilityYesNo
 import com.android.systemui.dagger.qualifiers.AndroidUi
@@ -81,7 +80,6 @@ import com.android.systemui.util.ui.stopAnimating
 import com.android.systemui.util.ui.value
 import com.android.systemui.utils.coroutines.flow.flatMapLatestConflated
 import com.android.systemui.utils.lifecycle.sysuiLifecycleScope
-import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Provider
 import kotlin.coroutines.CoroutineContext
@@ -120,9 +118,9 @@ constructor(
     private val bundleOnboardingBinder: Provider<BundleOnboardingViewBinder>,
     private val highlightOnboardingBinder: Provider<HighlightOnboardingViewBinder>,
     private val summarizationOnboardingBinder: Provider<SummarizationOnboardingViewBinder>,
-    // CONV_ADD BEGIN: shade-layout-addon
-    private val shadeNotificationActionsAddon: Optional<ShadeNotificationActionsAddon>,
-    // CONV_ADD END: shade-layout-addon
+    // CONV_ADD BEGIN: shade-ext
+    private val shadeNotificationActionsEx: ShadeNotificationActionsEx,
+    // CONV_ADD END: shade-ext
     @Bundles private val bundleOnboardingMgr: OnboardingAffordanceManager,
     @Highlights private val highlightOnboardingMgr: OnboardingAffordanceManager,
     @Summarization private val summarizationOnboardingMgr: OnboardingAffordanceManager,
@@ -299,18 +297,13 @@ constructor(
                                 else -> ShadeLayoutMode.SINGLE
                             }
                         val spec =
-                            shadeNotificationActionsAddon
-                                .map { addon ->
-                                    addon.actionsFor(
-                                        ShadeNotificationActionsRequest(
-                                            mode = mode,
-                                            isUnlocked = !isOnLockscreen,
-                                            isLandscape = isLandscape,
-                                            container = footerView,
-                                        )
-                                    )
-                                }
-                                .orElse(ShadeNotificationActionsSpec.DEFAULT)
+                            shadeNotificationActionsEx.actionsFor(
+                                ShadeNotificationActionsRequest(
+                                    mode = mode,
+                                    isUnlocked = !isOnLockscreen,
+                                    isLandscape = isLandscape,
+                                )
+                            )
                         Pair(animatedVisibility, spec.hideNativeFooter)
                     }
                     .collect { (animatedVisibility, hideNativeFooter) ->

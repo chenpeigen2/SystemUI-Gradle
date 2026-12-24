@@ -82,16 +82,12 @@ ksp {
 dependencies {
     // tier① SystemUI 自有源码模块（bp static_libs: ["SystemUI-core", ...]）
     implementation(project(":SystemUI-core"))
-    // SysUI Ext Framework（非镜像可复用框架与 Hello World 编译验证；未接入默认 Reference 图，不改变启动行为）
+    // SysUI Ext Framework（非镜像可复用框架；ShadeExtAospBridgeModule 已接入 ReferenceSysUIComponent）
     implementation(project(":sysui_ext_api"))
     implementation(project(":sysui_ext_runtime"))
     implementation(project(":sysui_ext_features"))
     implementation(project(":sysui_ext_features_impl"))
     implementation(libs.kotlinx.coroutines.core)
-    // CONV_ADD BEGIN: shade-layout-addon
-    // Product Dagger module installs the required shade layout implementation.
-    implementation(project(":addon_dagger"))
-    // CONV_ADD END: shade-layout-addon
 
     // dagger2（bp static_libs；Dagger 根组件在本模块编译）
     implementation(libs.dagger)

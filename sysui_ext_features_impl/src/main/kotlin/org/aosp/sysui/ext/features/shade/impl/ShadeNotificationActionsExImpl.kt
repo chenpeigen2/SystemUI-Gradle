@@ -13,13 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.android.systemui.addon.shade.impl
+package org.aosp.sysui.ext.features.shade.impl
 
-import com.android.systemui.addon.shade.ClearAllButtonPlacement
-import com.android.systemui.addon.shade.ShadeLayoutMode
-import com.android.systemui.addon.shade.ShadeNotificationActionsAddon
-import com.android.systemui.addon.shade.ShadeNotificationActionsRequest
-import com.android.systemui.addon.shade.ShadeNotificationActionsSpec
+import org.aosp.sysui.ext.features.shade.ClearAllButtonPlacement
+import org.aosp.sysui.ext.features.shade.ShadeLayoutMode
+import org.aosp.sysui.ext.features.shade.ShadeNotificationActionsEx
+import org.aosp.sysui.ext.features.shade.ShadeNotificationActionsRequest
+import org.aosp.sysui.ext.features.shade.ShadeNotificationActionsSpec
+import org.aosp.sysui.ext.runtime.ExtLifecycleController
 import javax.inject.Inject
 
 /**
@@ -27,13 +28,22 @@ import javax.inject.Inject
  * (history / clear-all text / settings) with a single X clear-all button (bottom center in portrait,
  * right-center in landscape) and moves the settings entry to the top-right header area.
  */
-class FullscreenShadeNotificationActionsAddon @Inject constructor() :
-    ShadeNotificationActionsAddon {
+class ShadeNotificationActionsExImpl @Inject constructor() : ShadeNotificationActionsEx {
+    private val lifecycle = ExtLifecycleController()
 
-    override fun actionsFor(request: ShadeNotificationActionsRequest): ShadeNotificationActionsSpec {
-        // The implementation receives request.container (real SystemUI View/ViewModel) and can
-        // inspect it when richer state is needed. Scope stays strictly unlocked Dual notification
-        // shade so lockscreen privacy hints and Single/Split layouts remain untouched.
+    override fun start() {
+        lifecycle.start()
+    }
+
+    override fun close() {
+        lifecycle.close()
+    }
+
+    override fun actionsFor(
+        request: ShadeNotificationActionsRequest
+    ): ShadeNotificationActionsSpec {
+        // Scope stays strictly unlocked Dual notification shade so lockscreen privacy hints
+        // and Single/Split layouts remain untouched.
         if (request.mode != ShadeLayoutMode.DUAL || !request.isUnlocked) {
             return ShadeNotificationActionsSpec.DEFAULT
         }

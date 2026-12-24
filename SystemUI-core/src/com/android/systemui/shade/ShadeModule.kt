@@ -17,10 +17,6 @@
 package com.android.systemui.shade
 
 import android.os.UserHandle
-// CONV_ADD BEGIN: shade-layout-addon
-import com.android.systemui.addon.shade.ShadeLayoutAddon
-import com.android.systemui.addon.shade.ShadeNotificationActionsAddon
-// CONV_ADD END: shade-layout-addon
 import com.android.systemui.brightness.domain.interactor.BrightnessMirrorShowingInteractor
 import com.android.systemui.brightness.domain.interactor.BrightnessMirrorShowingInteractorPassThrough
 import com.android.systemui.dagger.SysUISingleton
@@ -55,9 +51,6 @@ import com.android.systemui.shade.domain.interactor.ShadeModeInteractor
 import com.android.systemui.shade.domain.interactor.ShadeModeInteractorImpl
 import com.android.systemui.window.dagger.WindowRootViewBlurModule
 import dagger.Binds
-// CONV_ADD BEGIN: shade-layout-addon
-import dagger.BindsOptionalOf
-// CONV_ADD END: shade-layout-addon
 import dagger.Module
 import dagger.Provides
 import javax.inject.Provider
@@ -224,10 +217,4 @@ abstract class ShadeModule {
     abstract fun bindShadeExpandedStateInteractor(
         impl: ShadeExpandedStateInteractorImpl
     ): ShadeExpandedStateInteractor
-
-    // CONV_ADD BEGIN: shade-layout-addon
-    @BindsOptionalOf abstract fun optionalShadeLayoutAddon(): ShadeLayoutAddon
-
-    @BindsOptionalOf abstract fun optionalShadeNotificationActionsAddon(): ShadeNotificationActionsAddon
-    // CONV_ADD END: shade-layout-addon
 }

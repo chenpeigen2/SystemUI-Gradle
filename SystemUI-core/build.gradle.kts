@@ -330,6 +330,9 @@ android {
                 "pods/wallpaper/src/dagger",
                 "pods/wallpaper/src/main",
             )
+            // Non-mirror extension host sources (0 EXTRA in check_source_alignment.py)
+            java.directories.add("ext-src")
+            kotlin.directories.add("ext-src")
             // AOSP 源码里的 .aidl 参与源码编译（规则 S：AIDL 是 SystemUI 自有代码，不用 jar）
             // framework 隐藏接口（android.os.IRemoteCallback）由 SysUISdk 的 framework.aidl 补齐，
             // 见 tools/build_sysuisdk.py（规则 F：非 SystemUI 代码不源码复制）
@@ -416,10 +419,8 @@ dependencies {
     // kairos（packages/SystemUI/utils/kairos，tier① 规则 S；17 bp SystemUI-core static_libs）
     // api（Task 073）：Dagger 模块签名引用 KairosNetwork，application KSP 需传递可见
     api(project(":SystemUI-utils-kairos"))
-    // CONV_ADD BEGIN: shade-layout-addon
-    // Product shade layout extension API; implementation and Dagger wiring stay outside core.
-    implementation(project(":addon_interface"))
-    // CONV_ADD END: shade-layout-addon
+    // SysUI Ext Framework contract API; implementations and Dagger wiring stay outside core.
+    implementation(project(":sysui_ext_features"))
 
     // compilelib 变体（非 SystemUI 代码，tier② jar；debug/release 仅 IS_DEBUG 常量不同）
     debugImplementation(files("${rootProject.projectDir}/libs/runtime/jars/compilelib-debug.jar"))

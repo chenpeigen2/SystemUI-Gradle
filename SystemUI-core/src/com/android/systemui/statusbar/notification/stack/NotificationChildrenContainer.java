@@ -1116,7 +1116,12 @@ public class NotificationChildrenContainer extends ViewGroup
         updateChildrenClipping();
         // CONV_ADD BEGIN: notif-group-style-ext
         mGroupStyleHost.applyState(
-                mAttachedChildren, mGroupHeader, mChildrenExpanded, isExpanding, expandFraction);
+                mAttachedChildren,
+                mGroupHeader,
+                mUntruncatedChildCount,
+                mChildrenExpanded,
+                isExpanding,
+                expandFraction);
         // CONV_ADD END
     }
 
@@ -1684,6 +1689,16 @@ public class NotificationChildrenContainer extends ViewGroup
         }
         minExpandHeight += mCollapsedBottomPadding;
 
+        // CONV_ADD BEGIN: notif-group-style-ext
+        if (!likeHighPriority) {
+            minExpandHeight = mGroupStyleHost.resolveCollapsedHeightPx(
+                    minExpandHeight, mChildrenExpanded, childCount);
+            if (minExpandHeight != 0 && !mChildrenExpanded && childCount > 1
+                    && mGroupStyleHost.getStyleEx().headerStyle().getUseCollapsedCardOverlay()) {
+                return minExpandHeight;
+            }
+        }
+        // CONV_ADD END
         if (Flags.notificationChildrenContainerMinHeight()) {
             // The height should at the very minimum be able to accommodate the header.
             return Math.max(minExpandHeight, getHeaderHeight());

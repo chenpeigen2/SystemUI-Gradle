@@ -30,6 +30,7 @@ class NotificationGroupStyleExTest {
         val ex = NotificationGroupStyleEx.EMPTY
         assertNull(ex.spacing())
         assertEquals(NotificationGroupHeaderStyle.ORIGINAL, ex.headerStyle())
+        assertEquals(0, ex.collapsedStackLayerCount())
         val t =
             ex.childTransform(
                 NotificationGroupStyleRequest(
@@ -41,13 +42,15 @@ class NotificationGroupStyleExTest {
                 )
             )
         assertEquals(1f, t.scale, 0.0001f)
+        assertEquals(1f, t.alphaMultiplier, 0.0001f)
         assertEquals(0f, ex.expandedHeaderAlpha(0.5f, isExpanded = false), 0.0001f)
+        assertEquals(0f, ex.collapsedOverlayAlpha(0f, isExpanded = false), 0.0001f)
         assertEquals(1f, ex.collapsedBadgeScale(0.5f, isExpanded = false), 0.0001f)
         assertEquals(0f, ex.expandedHeaderBlurRadius(0.5f, isExpanded = false), 0.0001f)
     }
 
     @Test
-    fun oplusSpacingAndHeaderStyleMatchColorOsValues() {
+    fun oplusSpacingAndHeaderStyleMatchColorOsValuesWithoutStacking() {
         val impl = OplusNotificationGroupStyleExImpl()
         val spacing = impl.spacing()
         assertEquals(8, spacing.dividerHeightDp)
@@ -59,48 +62,39 @@ class NotificationGroupStyleExTest {
         assertEquals(26, spacing.collapseButtonSizeDp)
         assertEquals(14, spacing.countPillHeightDp)
         assertEquals(11, spacing.countPillTextSizeDp)
+        assertEquals(0, impl.collapsedStackLayerCount())
         assertTrue(impl.headerStyle().useCustomExpandedHeader)
         assertTrue(impl.headerStyle().hideDefaultHeaderChromeWhenExpanded)
+        assertTrue(impl.headerStyle().useCollapsedCardOverlay)
+        assertTrue(impl.headerStyle().roundAllExpandedChildren)
     }
 
     @Test
-    fun oplusStackedChildScaleInterpolatesAndClamps() {
+    fun oplusCollapsedRowsDoNotStairStepAndExpandingInterpolates() {
         val impl = OplusNotificationGroupStyleExImpl()
-        assertEquals(
-            1f,
-            impl.childTransform(NotificationGroupStyleRequest(0, 3, false, false, 0f)).scale,
-            0.0001f,
-        )
-        assertEquals(
-            0.95f,
-            impl.childTransform(NotificationGroupStyleRequest(1, 3, false, false, 0f)).scale,
-            0.0001f,
-        )
-        assertEquals(
-            0.90f,
-            impl.childTransform(NotificationGroupStyleRequest(2, 3, false, false, 0f)).scale,
-            0.0001f,
-        )
-        assertEquals(
-            0.95f,
-            impl.childTransform(NotificationGroupStyleRequest(2, 3, false, true, 0.5f)).scale,
-            0.0001f,
-        )
-        assertEquals(
-            1f,
-            impl.childTransform(NotificationGroupStyleRequest(2, 3, true, false, 1f)).scale,
-            0.0001f,
-        )
-        assertEquals(
-            0.1f,
-            impl.childTransform(NotificationGroupStyleRequest(30, 31, false, false, 0f)).scale,
-            0.0001f,
-        )
+        val collapsed = impl.childTransform(NotificationGroupStyleRequest(2, 4, false, false, 0f))
+        assertEquals(1f, collapsed.scale, 0.0001f)
+        assertEquals(0f, collapsed.alphaMultiplier, 0.0001f)
+
+        val expanding = impl.childTransform(NotificationGroupStyleRequest(2, 4, false, true, 0.5f))
+        assertEquals(0.95f, expanding.scale, 0.0001f)
+        assertEquals(0.5f, expanding.alphaMultiplier, 0.0001f)
+
+        val deep = impl.childTransform(NotificationGroupStyleRequest(30, 31, false, true, 0f))
+        assertEquals(0.1f, deep.scale, 0.0001f)
+
+        val expanded = impl.childTransform(NotificationGroupStyleRequest(2, 4, true, false, 1f))
+        assertEquals(1f, expanded.scale, 0.0001f)
+        assertEquals(1f, expanded.alphaMultiplier, 0.0001f)
     }
 
     @Test
-    fun oplusTransitionAlphaBadgeAndBlurBehaveSmoothly() {
+    fun oplusTransitionOverlayHeaderBadgeAndBlurCrossFade() {
         val impl = OplusNotificationGroupStyleExImpl()
+        assertEquals(1f, impl.collapsedOverlayAlpha(0f, isExpanded = false), 0.0001f)
+        assertEquals(0.6f, impl.collapsedOverlayAlpha(0.4f, isExpanded = false), 0.0001f)
+        assertEquals(0f, impl.collapsedOverlayAlpha(0f, isExpanded = true), 0.0001f)
+
         assertEquals(0f, impl.expandedHeaderAlpha(0f, isExpanded = false), 0.0001f)
         assertEquals(0.4f, impl.expandedHeaderAlpha(0.4f, isExpanded = false), 0.0001f)
         assertEquals(1f, impl.expandedHeaderAlpha(0.2f, isExpanded = true), 0.0001f)

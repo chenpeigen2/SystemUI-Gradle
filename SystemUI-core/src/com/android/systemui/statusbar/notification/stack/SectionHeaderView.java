@@ -79,6 +79,18 @@ public class SectionHeaderView extends StackScrollerDecorView {
             mLabelView.setText(mLabelTextId);
         }
         mLabelView.setAccessibilityHeading(true);
+        // CONV_ADD BEGIN: notif-group-style-ext
+        float density = getResources().getDisplayMetrics().density;
+        mLabelView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 24f);
+        mLabelView.setTypeface(android.graphics.Typeface.create("sans-serif-semibold",
+                android.graphics.Typeface.NORMAL));
+        mLabelView.setIncludeFontPadding(false);
+        mLabelView.setPaddingRelative(
+                Math.round(4f * density),
+                Math.round(12f * density),
+                Math.round(4f * density),
+                Math.round(4f * density));
+        // CONV_ADD END
         ViewCompat.replaceAccessibilityAction(
                 mLabelView,
                 ACTION_CLICK,

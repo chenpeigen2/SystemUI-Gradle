@@ -25,15 +25,17 @@ import javax.inject.Inject
 import kotlin.math.max
 
 /**
- * OPPO ColorOS-inspired grouped notification styling:
- * - Clean expanded group header (`20dp` semibold title + `26dp` rounded collapse button).
- * - Compact card gap and collapsed padding (`8dp` divider, `3dp` child padding, `10dp` top/bottom).
- * - Stacked peeking card depth scaling (`scale = max(0.1f, 1.0f - index * 0.05f)`), interpolating
- *   smoothly to `1.0f` as the group expands.
- * - Cross-faded expanded header with subtle blur transition and shrinking collapsed count pill.
+ * OPPO ColorOS-style grouped notification presentation WITHOUT peeking card stacking:
+ * - Collapsed state: single clean flat preview card (app icon + corner count pill badge +
+ *   latest title/time/message + down chevron), keeping underlying AOSP single-line rows hidden.
+ * - Expanded state: clean `20dp` semibold group title + `26dp` oval collapse chevron button,
+ *   full rounded corners on every child card, restored child icons, `8dp` card gap, and `1.0f` scale.
+ * - Transition: cross-fade collapsed card -> expanded header (+ blur transition on API 31+),
+ *   scaling children smoothly from `max(0.1f, 1.0f - index * 0.05f)` -> `1.0f`.
  *
  * Values mirror ColorOS `OplusNotificationGroupExtImpl`,
- * `OplusNotificationChildrenContainerOverlayExImpl`, and `oplus_notification_expand_group_header`.
+ * `oplus_notification_collapsed_group_header`, `oplus_notification_expand_group_header`,
+ * and `oplus_notification_collapsed_expand_button_number`.
  */
 class OplusNotificationGroupStyleExImpl @Inject constructor() : NotificationGroupStyleEx {
     private val lifecycle = ExtLifecycleController()
@@ -50,27 +52,36 @@ class OplusNotificationGroupStyleExImpl @Inject constructor() : NotificationGrou
 
     override fun headerStyle(): NotificationGroupHeaderStyle = COLOROS_HEADER_STYLE
 
+    override fun collapsedStackLayerCount(): Int = 0
+
     override fun childTransform(
         request: NotificationGroupStyleRequest
     ): NotificationGroupChildTransform {
-        if (request.childIndex <= 0) {
-            return NotificationGroupChildTransform.IDENTITY
-        }
-        val baseScale = max(MIN_STACK_SCALE, 1f - request.childIndex * STACK_SCALE_STEP)
-        val scale =
-            when {
-                request.isExpanding -> {
-                    val f = request.expandFraction.coerceIn(0f, 1f)
-                    baseScale + (1f - baseScale) * f
-                }
-                request.isExpanded -> 1f
-                else -> baseScale
+        return when {
+            request.isExpanding -> {
+                val f = request.expandFraction.coerceIn(0f, 1f)
+                val baseScale =
+                    if (request.childIndex <= 0) 1f
+                    else max(MIN_STACK_SCALE, 1f - request.childIndex * STACK_SCALE_STEP)
+                NotificationGroupChildTransform(
+                    scale = baseScale + (1f - baseScale) * f,
+                    alphaMultiplier = f,
+                )
             }
-        return NotificationGroupChildTransform(scale = scale, alphaMultiplier = 1f)
+            request.isExpanded -> NotificationGroupChildTransform.IDENTITY
+            else ->
+                NotificationGroupChildTransform(
+                    scale = 1f,
+                    alphaMultiplier = 0f,
+                )
+        }
     }
 
     override fun expandedHeaderAlpha(expandFraction: Float, isExpanded: Boolean): Float =
         if (isExpanded) 1f else expandFraction.coerceIn(0f, 1f)
+
+    override fun collapsedOverlayAlpha(expandFraction: Float, isExpanded: Boolean): Float =
+        if (isExpanded) 0f else (1f - expandFraction.coerceIn(0f, 1f)).coerceIn(0f, 1f)
 
     override fun collapsedBadgeScale(expandFraction: Float, isExpanded: Boolean): Float =
         if (isExpanded) 0f else (1f - expandFraction.coerceIn(0f, 1f)).coerceIn(0f, 1f)
@@ -104,6 +115,8 @@ class OplusNotificationGroupStyleExImpl @Inject constructor() : NotificationGrou
             NotificationGroupHeaderStyle(
                 useCustomExpandedHeader = true,
                 hideDefaultHeaderChromeWhenExpanded = true,
+                useCollapsedCardOverlay = true,
+                roundAllExpandedChildren = true,
             )
     }
 }

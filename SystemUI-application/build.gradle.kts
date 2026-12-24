@@ -94,6 +94,11 @@ dependencies {
     // 都需要；AOSP SystemUI.apk 含 wmshell 类，语义一致）
     implementation(libs.systemui.wmshell)
     implementation(files("${rootProject.projectDir}/libs/runtime/jars/wmshell-bubbles-api.jar"))
+    // WindowManager-Shell-shared-AOSP（Soong java_library，src-aosp/：BubbleFlagHelper 与
+    // bubbles.logging.EntryPoint；package_aosp_aar.py 的 WindowManager-Shell-shared AAR 未并入
+    // 该 static_libs 子模块 JAR，WM-Shell 运行期 BubbleTaskStackListener 等引 BubbleFlagHelper
+    // 抛 NoClassDefFoundError）。由 tools/package_wmshell_shared_aosp_jar.py 确定性编译打包。
+    implementation(files("${rootProject.projectDir}/libs/runtime/jars/wmshell-shared-aosp.jar"))
     // WindowManager-Shell-shared AAR（同上静态链：WMShell Dagger 图引
     // com.android.wm.shell.shared.ShellTransitions 等）
     implementation(libs.systemui.wmshell.shared)

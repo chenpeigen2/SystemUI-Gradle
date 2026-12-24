@@ -1,5 +1,9 @@
 plugins {
     alias(libs.plugins.android.library)
+    // FlexClockFaceController.kt 含 @Composable override fun LockscreenElement()，
+    // 必须应用 Compose compiler plugin 改写 @Composable 方法签名，
+    // 否则编译成无 Composer/int 参数的签名，运行时与 MovableLockscreenElement 接口产生 AbstractMethodError。
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {

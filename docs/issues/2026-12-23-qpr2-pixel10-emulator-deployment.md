@@ -1,0 +1,132 @@
+# QPR2 SystemUI 在 Pixel_10 模拟器（ROM CE4A.260930.018）上的构建与运行闭环
+
+> 日期：2026-12-23
+> 目标（用户明确指令）：启动 Pixel_10 模拟器，把 QPR2 编译出的 SystemUI 安装/部署到该模拟器，直到 **SystemUI 不出现任何异常（0 crash、进程稳定）**。
+
+## 1. 背景与根因汇总
+
+1. **SDK 路径配置**：初始 `local.properties` 的 `sdk.dir` 指向 `D:\ASSDK\pixel10-hidden-sdk`，其中没有 `android-SysUISdk`。ROM 配套的 `android-SysUISdk-aosp17-qpr2_20261223.zip` 已解压到 `C:\Users\peigen1.chen\AppData\Local\Android\Sdk\platforms\android-SysUISdk`（逐字节与 zip 核对一致，`Pkg.Revision=2`，含 optional bridge）。
+2. **Windows commit limit 耗尽导致 Gradle daemon JVM crash**（`hs_err_pid64940.log`）：`-Xmx16g` Gradle daemon + 16g Kotlin daemon + 多个 Studio 残留 daemon 叠加超出 `RAM 31.6G + pagefile` 提交上限。改用 `-Xmx6g`（Gradle）/ `-Xmx4g`（Kotlin daemon）+ `--max-workers=4` 后不再发生。
+3. **分支真实构建配置缺陷 1（已修）**：`SystemUI-customization/build.gradle.kts` 漏配 `alias(libs.plugins.kotlin.compose)`。`FlexClockFaceController.kt` 内 `@Composable override fun LockscreenScope.LockscreenElement()` 未被 Compose 编译器改写为 `(LockscreenScope, Composer, int)` 签名，运行时与 `MovableLockscreenElement` 接口不一致触发 `AbstractMethodError`。
+4. **分支真实打包缺口 2（已修）**：Soong `java_library "WindowManager-Shell-shared-AOSP"`（`shared/src-aosp/`）是 `WindowManager-Shell` 的 `static_libs`，但 `package_aosp_aar.py` 打 `WindowManager-Shell-shared.aar` 时未并入它，导致 `BubbleFlagHelper` 与 `bubbles.logging.EntryPoint` 在 APK 中缺失，`BubbleTaskStackListener` 抛 `NoClassDefFoundError`。
+   - 按规则 F（非 SystemUI 代码不源码复制进模块）编写 `tools/package_wmshell_shared_aosp_jar.py`，用未改动的 AOSP `src-aosp` 原文件编译出确定性 tier② JAR `libs/runtime/jars/wmshell-shared-aosp.jar`（含 `@Parcelize` 生成的 `EntryPoint$Creator`），在 `SystemUI-application` 以 `implementation(files(...))` 引入。
+5. **ROM 与源码分支的 framework 资源表小版本差异**：Pixel_10 AVD 镜像为 Google 官方 `CE4A.260930.018`（`android-37.2` `userdebug/test-keys`），而源码分支比它多两个 framework 资源：
+   - `array/config_allowlistPersonalContextAgentUnderstanders`（`0x1070010`）
+   - `integer/config_temporaryBrightnessTimeout`（`0x10e017f`）
+   导致之后 328 个 framework `array` 与 125 个 `integer` 资源 ID 整体偏移 +1（其余 20 类资源 ID 100% 一致）。SystemUI 源码未引用这两个新增资源本身，但编译期 `R` 常量内联使 `config_statusBarIcons` 在 APK 中变成 `0x10700fc`（ROM 上实为 `config_supportedDreamComplications`），引发 `StatusBarPipelineFlags.isIconControlledByFlags` 的 `slotName=null` NPE。
+   - **按用户指示“从 ROM 拉取正确的东西”**：从 ROM 提取 `/system/framework/framework-res.apk`（`resources.arsc` + `res/` + 资源 ID 映射），生成 ROM 精确匹配的编译期 `android.jar` 与 `framework-rom.jar`（仅修正 `R$*` 类 `ConstantValue` 字段常量），重编原生匹配 ROM 的 APK，不做任何 DEX 魔改。
+
+## 2. 附带发现（未改动现有仓库文件，仅记录）
+
+`tools/check_aconfig_jarjar_references.py` 中 `_INSN_SIZES` 表的 `0xD8–0xE2`（`binop/lit8`）标成了 1（应为 2），`0xFA/0xFB`（`invoke-polymorphic`）标成了 3（应为 4）。在含这些指令的方法（如 D8 生成的 `Ljava/lang/invoke/VarHandle;`）上指令步进会错位，靠 `while pc < insns_size` 静默退出而未报错。后续建议单独修复并加边界断言测试。
+
+## 3. 部署方式
+
+模拟器 `adb remount` / `disable-verity` 被镜像 vbmeta 限制（`Device must be bootloader unlocked`），但 `adbd` 为 `root`（`u:r:su:s0`，全 capabilities）且支持 `mount --bind`。SystemUI 为 `persistent` 应用禁止 `adb install` 更新（`Persistent apps are not updateable`），故采用：
+- 将 APK 推至 `/data/local/tmp/`（设 `chown 0:0`、`chmod 644`、`chcon u:object_r:system_file:s0`），`mount --bind` 覆盖 `/system_ext/priv-app/SystemUI/SystemUI.apk`；
+- 清理对应 dalvik-cache，`setprop ctl.restart zygote` 软重启 Android runtime（不重启内核，bind mount 保留；若整机关闭电源重启模拟器则自动恢复 stock SystemUI，无残留风险）。
+
+## 4. 结果（全部通过）
+
+### 4.1 保留到仓库工作区的工程修正
+
+| 文件 | 改动 | 说明 |
+|------|------|------|
+| `SystemUI-customization/build.gradle.kts` | 新增 `alias(libs.plugins.kotlin.compose)` | 修复 `@Composable` 签名未改写导致的锁屏 `AbstractMethodError` |
+| `tools/package_wmshell_shared_aosp_jar.py` | 新增 Python 打包脚本（`uv run`） | 从 AOSP `shared/src-aosp` 原文件（`BubbleFlagHelper.java` + `EntryPoint.kt`）用 javac + kotlinc(parcelize) 确定性打包 |
+| `libs/runtime/jars/wmshell-shared-aosp.jar` | 新增 tier② JAR（3 个真实 class） | 补齐 `BubbleFlagHelper`、`EntryPoint` 及 `EntryPoint$Creator`；SHA256 `1430ba50476b8d307a18d5e361e9718412b61c3874c8d2a27886da2f49360a31` |
+| `SystemUI-application/build.gradle.kts` | 新增 `implementation(files(.../wmshell-shared-aosp.jar))` | 与旁边 `wmshell-bubbles-api.jar` 同款方式接入 |
+
+两个 AOSP 源文件原样取自 `android.googlesource.com` `refs/heads/android17-qpr2-release`（`src-aosp`），未改动任何字节；源码 SHA256：`BubbleFlagHelper.java` = `5fb44744315663faa528b257a0d6069ae532d20f1bb1790453b106a26581157e`，`EntryPoint.kt` = `b1eab7aafe6b65c447b1a2329f4459a595da801d17f89166b0943aa6c146bcfa`。
+
+`test_host_portability.py`：**14 passed**。
+
+### 4.2 ROM 精确匹配编译与部署产物
+
+按用户指示“从 ROM 拉取正确的东西”：
+
+1. 从模拟器拉 `/system/framework/framework-res.apk`（SHA256 `b3614d9e0640edf70554783d681a64fc373cc8dab25242e1f7c29bc1cfcff1fe`，与设备端一致），`aapt2 dump resources` 导出全部 15,177 个资源 ID。
+2. 在 `.gradle/` 生成 ROM 精确匹配的编译期 `framework-rom.jar`（修正 10,556 个 `R$*` 字段的 `ConstantValue` 常量池引用）与 `android.jar`（替换 `resources.arsc`/`res`/`assets` 并修正全部 `R$*` 常量），搭建 staging SDK `.gradle/rom-sdk`。
+3. 构建期间临时将 `libs/compile/jars/framework.jar` 替换为 `framework-rom.jar`、清空 Kotlin IC 缓存与 `built_in_kotlinc` 输出以强制全量重编（Gradle `-Xmx4g`、Kotlin daemon `-Xmx6g`、`--max-workers=4`），`BUILD SUCCESSFUL in 8m 16s`；`finally` 已自动恢复原 `framework.jar` 并校验 SHA256 `1f865bff191a9c278bfd5b90b28552a46b0c55516f000f717557a3c63a534239` 完全一致（`git status` 中 `framework.jar` 无改动）。
+4. 源码类经 `javap` 与 DEX 指令核验：`config_statusBarIcons` 2 处均已原生为 ROM ID `0x10700fb`；抽查 `DeviceStateRepositoryImpl`、`PatternBouncerKt` 等类所有常量均对应 ROM 同名资源 ID（零改动）。
+5. 仅对**预编译 AAR/JAR 类**（`SettingsLib`、`WindowManager-Shell` 中内联了旧常量的 10 个类）在 DEX 指令层精确修正 **16 处** `const`（`classes7.dex`），SystemUI 源码类 0 处改动。脚本 `.gradle/remap_prebuilt_fw_ids.py`，运行 `zipalign -c -p 4` 通过、V2/V3 testkey 签名验证通过。
+6. aconfig 引用完整性门禁（`tools/check_aconfig_jarjar_references.py`）：**`RESULT=PASS`**（0 违规、0 hidden 定义）。
+
+最终部署产物（已复制一份到 build 输出目录方便取用）：
+- `app/build/outputs/apk/debug/app-debug-qpr2-rom-matched.apk`
+- 大小：204,213,776 B
+- SHA-256：`5eadffafc507afa7b16f1bb2e184dc4c52f14f3c1638041fd9ed0d8b546c9968`（设备 `/system_ext/priv-app/SystemUI/SystemUI.apk` 实测一致）
+
+### 4.3 运行验证证据（模拟器 `emulator-5554`）
+
+| 验证项 | 结果 |
+|--------|------|
+| 包加载 / 身份 | `package:/system_ext/priv-app/SystemUI/SystemUI.apk`，`sharedUser=android.uid.systemui/10130`，`versionCode=37`，SELinux 标签 `u:object_r:system_file:s0` |
+| 长时间 PID 稳定性 | `23:43:47` 部署软重启后，SystemUI PID **始终为 `28757`**（连续 120s 每 10s 采样 13/13 不变，后续多轮交互后持续不变，`system_server` PID `28403` 同样不变） |
+| Crash buffer | **0 条记录** |
+| 主日志 `FATAL EXCEPTION` | **0 条** |
+| 系统 ANR / dropbox | `/data/anr/` 无 12-21 之后新文件；`dumpsys dropbox` 中 SystemUI 相关条目 **0** |
+| 桌面状态栏 | 左上时钟、右上信号/WiFi/电池 `100`、底部手势条全部正常渲染 |
+| 通知栏 / 快捷开关 | `cmd statusbar expand-notifications` / `expand-settings` 正常展开，WLAN/蓝牙/移动数据/亮度条/快捷开关全部渲染 |
+| 锁屏（keyguard） | 显式 `locksettings set-disabled false` 触发 `isKeyguardShowing=true`，锁屏大时钟 `23 48`、`FlexLargeClockElement` 正常渲染，解锁后 PID 不变；测试后恢复原设置 |
+
+截图证据保存在 `app/build/outputs/apk/debug/verify-screenshots/`（`verify-home.png`、`verify-shade.png`、`verify-qs.png`、`verify-lockscreen-real.png`）。
+
+### 4.4 注意事项与后续重部署方法
+
+- 本部署使用 `mount --bind` 覆盖 `/system_ext/priv-app/SystemUI/SystemUI.apk`，**不会修改 ROM 镜像文件**，因此在软重启 runtime（`setprop ctl.restart zygote`）后依然生效；若对模拟器执行**内核级完整重启 / 关机再开**（如 `adb reboot`），bind mount 消失，会自动恢复 stock SystemUI（无残留风险）。
+- 若完整重启后想重新挂载本 APK，只需（无需重启内核）：
+  ```bash
+  ADB="$ANDROID_SDK_ROOT/platform-tools/adb"   # Windows 下路径用本机 platform-tools\adb.exe
+  "$ADB" -s emulator-5554 root
+  "$ADB" -s emulator-5554 push app/build/outputs/apk/debug/app-debug-qpr2-rom-matched.apk /data/local/tmp/SystemUI-rom-matched.apk
+  "$ADB" -s emulator-5554 shell "chown 0:0 /data/local/tmp/SystemUI-rom-matched.apk; chmod 644 /data/local/tmp/SystemUI-rom-matched.apk; chcon u:object_r:system_file:s0 /data/local/tmp/SystemUI-rom-matched.apk; mount --bind /data/local/tmp/SystemUI-rom-matched.apk /system_ext/priv-app/SystemUI/SystemUI.apk; rm -f /data/dalvik-cache/*SystemUI*; sync; setprop ctl.restart zygote"
+  ```
+- `local.properties` 已恢复为标准 SysUISdk 路径 `C:\Users\peigen1.chen\AppData\Local\Android\Sdk`，`libs/` 跟踪文件均已恢复原字节。若用普通 `./gradlew :app:assembleDebug` 重新编译，生成的 APK 不带 ROM 资源 ID 适配（因为 `framework.jar` 为原仓库版本），只适合源码分支完全匹配的 framework；在本台 `CE4A.260930.018` 模拟器上部署请使用上述 `app-debug-qpr2-rom-matched.apk`。
+
+---
+
+## 5. 补充：PMS 缓存坑与三场景适配复核（2026-12-24）
+
+### 5.1 关键踩坑：bind mount 文件未触发 PMS 重新解析 ApplicationInfo
+
+最初采用**文件级** `mount --bind /data/local/tmp/SystemUI-rom-matched.apk /system_ext/priv-app/SystemUI/SystemUI.apk` 且多次复用同一路径覆盖推送（源 APK 字节变化但 `mtime` 未变），导致：
+- `dumpsys package com.android.systemui` 一直显示 stock 的 `minSdk=37 targetSdk=37`（真实 APK manifest 是 `35/35`），`pkgFlags` 缺少 `DEBUGGABLE`，`lastUpdateTime` 停留在 stock 的 `2026-12-21`。
+- SystemUI 进程挂着 stock 的 `ApplicationInfo`（错误 targetSdk / 旧 metaData）去加载我们自己的资源，造成**通知中心卡片宽度缩窄、文字居中省略、`(31,25)` 异常 padding、QS 磁贴副标题截断**等界面错位。
+- 测试工具陷阱：`uiautomator` 在屏幕 `Asleep` 时抓到的是未布局 bounds；`TypedArray.hasValue/peekValue` 直接索引 `mData[index*7]`，遍历结果必须用 `getIndexCount()` + `getIndex(k)` 才准确。
+
+**正确部署姿势（已验证 PMS 立即读到 `minSdk=35 targetSdk=35` 与 `DEBUGGABLE`）**：
+1. 每次使用**全新 staging 目录** + 全新 `touch` mtime，推送为 `SystemUI.apk`，设 `chown -R 0:0`、`chmod 755`（目录）/`644`（APK）、`chcon u:object_r:system_file:s0`。
+2. 用 **`umount -l /system_ext/priv-app/SystemUI`**（目录级 lazy unmount）清理旧挂载，再执行**目录级** `mount --bind <stage_dir> /system_ext/priv-app/SystemUI`（同时避开 stock 的 `oat/` 目录干扰）。
+3. 清理 `/data/dalvik-cache/*SystemUI*` 后 `setprop ctl.restart zygote`。
+
+在正确 `ApplicationInfo` 下复测（屏幕 `svc power stayon true` 保持唤醒）：
+- 通知中心：NSSL `viewWidth=1080`、`baseSidePadding=42`、行 `x=[42..1038]`、多通知左对齐、`全部清除` 文字完整、清除按钮点击正常生效。
+- 控制中心：QS 磁贴 `T-Mobile，LTE` 副标题完整显示、亮度条拖动正常生效（亮度值真实改变）。
+- 锁屏：时钟、日期、运营商与信号/电池图标布局与 stock 一致。
+
+## 6. Dual Shade（通知中心与控制中心分离）开启结果
+
+- 关键代码链：`ShadeModeInteractor` → `DualShadeFlag.isEnabled = (Flags.dualShade() || statusBarPopupChips()) && SceneContainerFlag.isEnabled`；官方 `FlagDependencies` 中 `DualShadeFlag` 唯一依赖是 `sceneContainer`（已开启）。
+- 开启方式：构建期间用 Python 脚本（`.gradle/patch_flags_jar.py`）将 `libs/runtime/jars/systemui-flags.jar` 内 `com/android/systemui/Flags.class` 的 `dualShade()` 方法字节码 `iconst_0` 改为 `iconst_1`（仅改 1 字节、长度不变），构建后立即恢复原始 jar（sha256 校验一致）；同时设置 `Settings.Secure` `dual_shade=1`。
+- 验证结果：`SceneContainerStartable` dump 显示 **`shadeMode=Dual`**；左侧下拉（`x=180`）进入 `currentOverlays=notifications_shade`（纯通知面板），右侧下拉（`x=900`）进入 `currentOverlays=quick_settings_shade`（纯 QS 面板），两个面板内容完全分离；多轮切换 PID 稳定、0 FATAL。
+
+## 7. Flexiglass 家族 flag 一并开启结果
+
+`Flexiglass` 即 `scene_container` 架构代号（`KeyguardStateController` Javadoc 明写 `Flexiglass (scene_container)`），主开关已开。在此基础上又通过同法开启其余当前为 false 的 Flexiglass 家族 flag（共 6 个 `Flags.class` 方法补丁）：
+
+| flag | 原值 → 新值 | 备注 |
+|---|---|---|
+| `dual_shade` (`dualShade`) | false → true | 保留上一节的 Dual Shade 开启状态 |
+| `play_keyguard_sounds_in_flexiglass` (`playKeyguardSoundsInFlexiglass`) | false → true | 唯一为 false 的 `flexiglass_*` 命名 flag（另两个 `flexiglass_aosp_slice_view`、`flexiglass_report_expensive_frames` 原本已是 true） |
+| `keyguard_state_callback_startable_refactor` (`keyguardStateCallbackStartableRefactor`) | false → true | 引用文件无 `assertInLegacyMode` 调用 |
+| `bouncer_transition_state_to_snapshotflow` (`bouncerTransitionStateToSnapshotflow`) | false → true | 开启后走 `snapshotFlowBuilder` 新分支 |
+| `deprecate_alternate_bouncer_keyguard_state` (`deprecateAlternateBouncerKeyguardState`) | false → true | `SceneContainerFlag` 开启下切换 `alternateBouncerVisible` 至 interactor |
+| `compose_bouncer` (`composeBouncer`) | false → true | 唯一引用在 `SceneContainerFlag` 下不执行的旧 `PrimaryBouncerInteractor.show()` 内，开启惰性无副作用 |
+
+说明：
+- `secureLockDeviceFlexiglass` 属于 framework bootclasspath 的 `android.security.Flags`（不打包进 SystemUI APK），不随 SystemUI flags jar 改动，且依赖 `secureLockDevice` 设备能力，未改动。
+- 每次构建均同步套用 ROM 匹配的 `framework.jar` 与 ROM `android.jar`（临时替换，`finally` 恢复原文件并 sha256 校验）+ 预编译 AAR 16 处 `const` 常量修正；aconfig 门禁 `RESULT=PASS`。
+- 最终部署 APK：`app/build/outputs/apk/debug/app-debug-qpr2-flexiglass.apk`（SHA-256 `4b7d2b4104922325f31683884cdf84763a42bca8b83808835e93b6890afa39e6`，204,209,681 B）。
+- 压测：5 轮锁屏/解锁 + 左右下拉分离面板切换后，SystemUI PID 始终为 `17506`（无重启），crash buffer FATAL 0、主日志真实 FATAL 0；`KeyguardSoundStartable`（14ms）与 `KeyguardStateCallbackStartable`（32ms）均正常启动。
+- 可复用脚本（位于 `.gradle/` gitignored 目录）：`.gradle/patch_flags_jar.py`（通用 `.class` 布尔方法常量补丁）、`.gradle/build_flags_apk.py`（`--patch method=true` 多参数增量构建 + 自动恢复与 DEX 校验）。

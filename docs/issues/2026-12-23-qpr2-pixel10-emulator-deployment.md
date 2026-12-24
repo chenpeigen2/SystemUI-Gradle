@@ -191,3 +191,41 @@ ROM `framework-res.apk` 与源码分支 SysUISdk 相差 2 个多出来的资源�
 - `local.properties` 的 `sdk.dir` 指向标准 SysUISdk 所在 SDK 根 `C:\Users\peigen1.chen\AppData\Local\Android\Sdk`（gitignored）。
 - 此前 checkout 曾用系统全局 `core.autocrlf=true` 把 465 个文本文件写成 CRLF；现已将全部内容恢复为与 HEAD blob 完全一致的 LF 原字节。因 `.git/index` 的 stat 时间戳未刷新，`git status` 可能显示若干 `M` 但 `git diff` 内容差异为 0；未 push 任何远端。
 
+---
+
+## 2026-12-24 追加二：开启一批通知相关 flag 并普通编译实测（本地 commit）
+
+### 开启内容
+
+在已提交（commit `43de122f`）的 `systemui-flags.jar`（已开 6 个 Dual Shade / Flexiglass flag）基础上，追加补丁开启 **5 个有真实源码逻辑消费的通知相关 flag**：
+
+| 方法名 | aconfig 短名 | 作用 / 源码依据 |
+|---|---|---|
+| `dualShadePinnedHunFix` | `dual_shade_pinned_hun_fix` | Dual Shade 下置顶横幅 HUN 修复（`DualShadePinnedHunFix.kt` 包装器，被 `NotificationShelf.java` 等引用） |
+| `fixDualShadeNsslAlphaOverlap` | `fix_dual_shade_nssl_alpha_overlap` | Dual Shade 下通知列表透明度重叠修复（`SharedNotificationContainerViewModel.kt` 引用） |
+| `notificationMarkHunSeen` | `notification_mark_hun_seen` | 下拉展开 Shade 时标记 HUN 为已看过（`StackScrollAlgorithm.java` 两处引用） |
+| `notificationAddXOnHoverToDismiss` | `notification_add_x_on_hover_to_dismiss` | 鼠标悬停通知显示 `X` 关闭按钮（`ExpandableNotificationRow.java` 等 3 处引用） |
+| `notificationXButtonClipFix` | `notification_x_button_clip_fix` | 悬停 `X` 按钮裁剪修复；`NotificationXButtonClipFix.kt` 为 `addXOnHover && xButtonClipFix` 双条件，故与上一项成对开 |
+
+**剔除项说明**：候选中的 `syncHunHeight`（`sync_hun_height`）经全源码检索确认只有包装器定义 `SyncHunHeight.kt`，没有任何外部代码读取其 `isEnabled`，属于零消费者死开关，故未开启。
+
+另外在模拟器设备上通过运行期广播开启 `FeatureFlagsClassic` 的 `bigpicture_notification_lazy_loading`（大图通知延迟解码，`unreleasedFlag` 默认 false）：
+```bash
+adb -s emulator-5554 shell timeout 8 am broadcast -a com.android.systemui.action.SET_FLAG --es name bigpicture_notification_lazy_loading --ez value true
+```
+- 源码核实 `FeatureFlagsClassicDebug.handleSetFlag` 读取的 extra 键是 `name`（String）与 `value`（Boolean，`--ez`），文件头注释里的 `--ei id <id>` 已过时。
+- `FlagManager` 将其持久化写入 `Settings.Global`（实测 key `systemui/flags/bigpicture_notification_lazy_loading` 的值为 JSON `{"type":"boolean","value":true}`），重启不丢。
+- logcat 实测确认被运行中的 SystemUI 读取生效：`SysUIFlags: Restarting SystemUI: Flag "bigpicture_notification_lazy_loading" changed to true`（官方配置变更空闲重启机制，非崩溃）。
+- 恢复默认命令（不带 `--ez value` 即清除覆盖）：`adb -s emulator-5554 shell timeout 8 am broadcast -a com.android.systemui.action.SET_FLAG --es name bigpicture_notification_lazy_loading`。
+
+### 构建与验证证据
+
+- **普通增量编译（无临时替换脚本、无 init 脚本）**：`./gradlew :app:assembleDebug --console=plain --max-workers=4` → **`BUILD SUCCESSFUL in 52s`，0 错误**（`Flags` 方法为普通静态方法调用 `invokestatic`，不需要重跑全量 Kotlin）。
+- **产物字节码验证**：对原封不动的 `app/build/outputs/apk/debug/app-debug.apk` 中 `com/android/systemui/Flags` 所在子 DEX 用 SDK `dexdump -d` 反汇编，上述 5 个方法的 `const/4` 值全部为 **`1`**（原生编译打包结果，无事后改包）。
+- **aconfig 门禁**：`uv run python tools/check_aconfig_jarjar_references.py --apk app/build/outputs/apk/debug/app-debug.apk` → **`RESULT=PASS`**（14 个 DEX，0 违规）。
+- **Pixel 10 模拟器（`emulator-5554`）实测**：
+  - 全新临时目录 `/data/local/tmp/sysui-notif-...` 目录级 bind mount 挂载普通 `app-debug.apk`（`touch` 刷新 mtime、`chcon u:object_r:system_file:s0`、清 `/data/dalvik-cache/*SystemUI*`、`dual_shade=1`）。
+  - 初次挂载重启 zygote 后连续 4 次采样 PID 均为 `7548`；开启经典 flag 触发官方空闲重启后新 PID 为 `10040` 并持续稳定，`logcat -b crash` FATAL 数与 main 日志 FATAL/ANR 数均为 **0**，`minSdk=35 targetSdk=35`、`DEBUGGABLE`。
+  - 发送 2 条测试通知验证卡片渲染与分组：正常显示分组卡片（2 计数徽标、展开箭头、`全部清除` 按钮、间距/圆角正常）。截图保存在 `app/build/outputs/apk/debug/verify-screenshots/notif-flags-real-notifications.png`（build 目录，不入 git）。
+  - **模拟器测试小贴士（本次实测发现）**：若已执行 `adb root`，直接运行 `cmd notification post` 会因调用方包名解析为 `"root"` 触发系统服务 `PackageManager$NameNotFoundException: root` 导致通知被丢弃。这是 `adb root` 的 UID 0 副作用，与 SystemUI 无关；用 `adb shell su 2000 cmd notification post -t <标题> <tag> <正文>`（UID 2000 对应真实存在的 `com.android.shell`）即可正常发送显示。
+

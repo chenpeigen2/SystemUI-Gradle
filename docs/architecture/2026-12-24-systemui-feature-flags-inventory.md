@@ -8,7 +8,7 @@
 
 - **368 个全部是编译期 `iconst_0`/`iconst_1` 常量方法**（`libs/runtime/jars/systemui-flags.jar`），所以技术上**368 个都能改开或改关**——用 `.gradle/patch_flags_jar.py` 改 `Flags.class` 方法返回字节，再用 `.gradle/build_flags_apk.py --patch 方法名=true` 做约 1 分钟的增量构建即可（构建后 git 内 `systemui-flags.jar` 自动恢复原字节）。
 - **但开启是否有效果/是否安全分 4 类**：
-  1. **源码有引用、非调试开关（可改开，需验证）**：默认 false 且源码引用文件数 > 0 的共 174 个，其中 6 个已在当前模拟器构建中补丁开启（下表标 ★），其余 168 个可逐个/分批开启测试。
+  1. **源码有引用、非调试开关（可改开，需验证）**：默认 false 且源码引用文件数 > 0 的共 174 个，其中 6 个 Dual Shade/Flexiglass flag（下表标 ★）与 5 个通知相关 flag（下表标 ★通知补丁开，分别为 `dualShadePinnedHunFix`、`fixDualShadeNsslAlphaOverlap`、`notificationMarkHunSeen`、`notificationAddXOnHoverToDismiss`、`notificationXButtonClipFix`）已直接补丁进并提交 `libs/runtime/jars/systemui-flags.jar`，普通编译即可生效，其余可逐个/分批开启测试。
   2. **源码零引用（33 个）**：源码里既没调用方法也没用 `FLAG_*` 常量（也不排除通过 aconfig `DeviceConfig` 服务端间接读取，但 SystemUI 代码内不引用），在 SystemUI 里开启基本无效果。
   3. **调试/日志/协程陷阱（不建议开）**：如 `do_not_use_run_blocking`（阻塞主线程模型）、`do_not_use_immediate_coroutine_dispatcher`、`notification_debug_drawing`（调试绘制）、`enable_layout_tracing`、`notification_developer_logging`、`example_flag`、`enforce_value_animator_trace_name`、`sysui_teamfood` 等。
   4. **包装层已隐式生效**：如 `mediaControlsInCompose()` jar 返回 false，但 `MediaControlsInComposeFlag.isEnabled = mediaControlsInCompose() || SceneContainerFlag.isEnabled`，因 `scene_container` 已开，其功能在运行时**已经生效**。
@@ -93,11 +93,11 @@
 | `desktopEffectsQsTile` | `desktop_effects_qs_tile` | false | 0 | 零引用/桌面专用 |
 | `dualShade` | `dual_shade` | false | 2 | ★补丁开 |
 | `dualShadeNsslExpansionFix` | `dual_shade_nssl_expansion_fix` | true | 1 | 默认开 |
-| `dualShadePinnedHunFix` | `dual_shade_pinned_hun_fix` | false | 1 | 仅1处引用 |
+| `dualShadePinnedHunFix` | `dual_shade_pinned_hun_fix` | false | 1 | 仅1处引用 ★通知补丁开 |
 | `enableNoteQsTile` | `enable_note_qs_tile` | true | 1 | 默认开 |
 | `enableQsTileTooltips` | `enable_qs_tile_tooltips` | true | 1 | 默认开 |
 | `expandQsBypassEnabled` | `expand_qs_bypass_enabled` | false | 2 |  |
-| `fixDualShadeNsslAlphaOverlap` | `fix_dual_shade_nssl_alpha_overlap` | false | 1 | 仅1处引用 |
+| `fixDualShadeNsslAlphaOverlap` | `fix_dual_shade_nssl_alpha_overlap` | false | 1 | 仅1处引用 ★通知补丁开 |
 | `fixNsslBlockingQs` | `fix_nssl_blocking_qs` | true | 1 | 默认开 |
 | `hsuQsChanges` | `hsu_qs_changes` | true | 7 | 默认开/桌面专用 |
 | `hsuQsDisableSettingsIconOnDetailPanels` | `hsu_qs_disable_settings_icon_on_detail_panels` | true | 1 | 默认开/桌面专用 |
@@ -285,7 +285,7 @@
 | `mediaOutputDialogVolumeLockupFix` | `media_output_dialog_volume_lockup_fix` | false | 1 | 仅1处引用 |
 | `notifBriefs` | `notif_briefs` | false | 1 | 仅1处引用 |
 | `notificationAccessibleDismissButton` | `notification_accessible_dismiss_button` | true | 1 | 默认开 |
-| `notificationAddXOnHoverToDismiss` | `notification_add_x_on_hover_to_dismiss` | false | 2 |  |
+| `notificationAddXOnHoverToDismiss` | `notification_add_x_on_hover_to_dismiss` | false | 2 | ★通知补丁开 |
 | `notificationAmbientSuppressionAfterInflation` | `notification_ambient_suppression_after_inflation` | false | 1 | 仅1处引用 |
 | `notificationAnimatedActionStyle2026` | `notification_animated_action_style_2026` | true | 0 | 默认开 |
 | `notificationAvalancheSuppression` | `notification_avalanche_suppression` | true | 0 | 默认开 |
@@ -295,14 +295,14 @@
 | `notificationDebugDrawing` | `notification_debug_drawing` | false | 2 | 调试/高危 |
 | `notificationDeveloperLogging` | `notification_developer_logging` | false | 6 | 调试/高危 |
 | `notificationFooterBackgroundTintOptimization` | `notification_footer_background_tint_optimization` | false | 1 | 仅1处引用 |
-| `notificationMarkHunSeen` | `notification_mark_hun_seen` | false | 1 | 仅1处引用 |
+| `notificationMarkHunSeen` | `notification_mark_hun_seen` | false | 1 | 仅1处引用 ★通知补丁开 |
 | `notificationRowHardwareUriDecoding` | `notification_row_hardware_uri_decoding` | false | 1 | 仅1处引用 |
 | `notificationSectionClearButtonHoverFix` | `notification_section_clear_button_hover_fix` | false | 1 | 仅1处引用 |
 | `notificationShowBadRemovalForNonPrimary` | `notification_show_bad_removal_for_non_primary` | false | 1 | 仅1处引用 |
 | `notificationStorageAlertsChannel` | `notification_storage_alerts_channel` | false | 1 | 仅1处引用 |
 | `notificationSummarizationAllowAnimation` | `notification_summarization_allow_animation` | true | 1 | 默认开 |
 | `notificationSwipeBlockMouseTrackpad` | `notification_swipe_block_mouse_trackpad` | true | 1 | 默认开 |
-| `notificationXButtonClipFix` | `notification_x_button_clip_fix` | false | 1 | 仅1处引用 |
+| `notificationXButtonClipFix` | `notification_x_button_clip_fix` | false | 1 | 仅1处引用 ★通知补丁开 |
 | `notificationsHideOnDisplaySwitch` | `notifications_hide_on_display_switch` | false | 1 | 仅1处引用 |
 | `richAodMedia` | `rich_aod_media` | false | 0 | 零引用 |
 | `syncHunHeight` | `sync_hun_height` | false | 1 | 仅1处引用 |
@@ -495,4 +495,3 @@
 | `userPresentBroadcast` | `user_present_broadcast` | true | 3 | 默认开 |
 | `visualStabilityUseStackExpansionFlow` | `visual_stability_use_stack_expansion_flow` | true | 1 | 默认开 |
 | `wirelessConnectedDisplays` | `wireless_connected_displays` | false | 1 | 仅1处引用 |
-

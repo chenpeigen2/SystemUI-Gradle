@@ -43,6 +43,7 @@
 ## Maintained knowledge（维护型经验库，持续维护）
 
 - [`docs/PITFALLS.md`](./PITFALLS.md) — 可复用根因/防错经验（**持续维护**；不保存当前错误数/动态状态，实时状态见 CURRENT_STATE）。更新触发：出现可复用根因/防错经验。
+- [`docs/architecture/2026-12-24-oppo-sysui-decoupling-and-ext-framework.md`](./architecture/2026-12-24-oppo-sysui-decoupling-and-ext-framework.md) — OPPO SystemUI 与 AOSP 解耦机制全景、防老化演进与已落地 SysUI Ext Framework 迭代参考（配套 Skill `.agents/skills/systemui-oppo-ext-architecture/`）。
 
 ## Historical archives（冻结历史归档）
 

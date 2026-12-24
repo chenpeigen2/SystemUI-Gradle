@@ -32,10 +32,13 @@ android {
 
     sourceSets {
         getByName("main") {
+            // ext-src 为非镜像扩展源码根（不参与 check_source_alignment 的 src 映射，因此 0 EXTRA）。
             // AOSP application/src/**/*.java|kt（src 下另有 main/AndroidManifest.xml，
             // 由 manifest.srcFile 显式接管，不作为源码目录内容参与编译）
             java.srcDirs("src")
             kotlin.srcDirs("src")
+            java.directories.add("ext-src")
+            kotlin.directories.add("ext-src")
             manifest.srcFile("src/main/AndroidManifest.xml")
         }
     }
@@ -79,6 +82,12 @@ ksp {
 dependencies {
     // tier① SystemUI 自有源码模块（bp static_libs: ["SystemUI-core", ...]）
     implementation(project(":SystemUI-core"))
+    // SysUI Ext Framework（非镜像可复用框架与 Hello World 编译验证；未接入默认 Reference 图，不改变启动行为）
+    implementation(project(":sysui_ext_api"))
+    implementation(project(":sysui_ext_runtime"))
+    implementation(project(":sysui_ext_features"))
+    implementation(project(":sysui_ext_features_impl"))
+    implementation(libs.kotlinx.coroutines.core)
     // CONV_ADD BEGIN: shade-layout-addon
     // Product Dagger module installs the required shade layout implementation.
     implementation(project(":addon_dagger"))

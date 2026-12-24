@@ -1,0 +1,15 @@
+{
+  "composition_modules": [
+    "SystemUI-application",
+    "app"
+  ],
+  "reference_component": "SystemUI-application/src/com/android/systemui/dagger/ReferenceSysUIComponent.java",
+  "product_component": "",
+  "reference_only_modules": [],
+  "product_only_modules": [],
+  "ext_package_prefixes": [
+    "org.aosp.sysui.ext"
+  ],
+  "max_ex_methods": 25,
+  "max_field_assignments": 8
+}

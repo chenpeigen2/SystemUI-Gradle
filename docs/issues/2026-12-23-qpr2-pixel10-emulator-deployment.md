@@ -294,3 +294,10 @@ cp .gradle/systemui-flags-final.jar libs/runtime/jars/systemui-flags.jar
     - `romflags-aligned-notifications.png`：每条通知恢复独立浅色圆角磨砂卡片；分组通知展开后外层圆角卡片包裹、内部子项分隔线清晰、带展开/收起箭头；静音区卡片独立，底部“全部清除”等胶囊按钮层次分明，不再与面板融合。
     - `romflags-aligned-qs.png`：QS 磁贴卡片正常（QS 亮度条蓝条内出现齿轮图标的现象在本轮 flag 对齐前后均存在，属于独立的亮度条绘制/资源问题，非本轮通知卡片问题）。
     - `romflags-aligned-keyguard.png`：锁屏时钟、日期、底部锁图标与通知入口图标显示正常。
+### 5. 虚拟机运行环境文档与清理补充（2026-12-24）
+
+- 完整虚拟机环境说明已单独成文并同步到实时状态 owner：详见
+  [`../architecture/2026-12-24-pixel10-emulator-environment.md`](../architecture/2026-12-24-pixel10-emulator-environment.md)，并在 `docs/CURRENT_STATE.md` 顶部「本机 Windows / Pixel 10 模拟器运行环境」小节登记。
+- 清理了模拟器 `/data/local/tmp/` 下 **5 个已卸载的旧 `SystemUI.apk` 测试目录**（`sysui-cardfix-*`、`sysui-dual-flex`、`sysui-notif-*`、`sysui-plain-*`，每个约 210MB），清理时逐一核对 `mountinfo` 跳过当前活跃挂载目录 `/data/local/tmp/sysui-romflags-1798093476`。
+  - 清理后 `df -h /data` 由 `1.2G used (23%)` 降为 **`288M used / 5.5G avail (5%)`**，仅保留当前正在挂载的 `sysui-romflags-1798093476`。
+- 补充实测环境事实：AVD `config.ini` `hw.ramSize=2048` 但客户机 `/proc/meminfo` 实测 `MemTotal=4006176 kB`（约 3.82 GiB）；模拟器由 `-avd Pixel_10 -no-snapshot-save -no-snapshot-load -no-boot-anim` 启动；当前在线的第二台 adb 设备为真实 TCL 平板 `PB6TKZR89PQGW49T`（`9475X` / `TAB_A1_Max_NP`），所有 adb 命令必须带 `-s emulator-5554`。

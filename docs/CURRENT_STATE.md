@@ -7,6 +7,23 @@
 
 ---
 
+## 本机 Windows / Pixel 10 模拟器运行环境（2026-12-24 实时快照）
+
+> 本节为本机当前实时运行环境摘要；完整环境参数、持久性边界与运维命令见
+> [`architecture/2026-12-24-pixel10-emulator-environment.md`](architecture/2026-12-24-pixel10-emulator-environment.md)。
+
+| 项 | 当前状态（2026-12-24 实测） |
+|---|---|
+| 模拟器实例 | AVD `Pixel_10`（Pixel 10 机型，`1080x2424` @ 420dpi，x86_64，4 核，`MemTotal` 实测约 3.82 GiB，6G `/data` 已用 288M），adb 序列号 `emulator-5554`（同时另有一台真实 TCL 平板 `PB6TKZR89PQGW49T`，操作 adb 必须加 `-s emulator-5554`） |
+| ROM / 系统镜像 | 官方 SDK System Image `android-37.2/default/x86_64`（`Pkg.Revision=8`，API `37.2`），ROM build `sdk_phone64_x86_64/emu64x` **`17 / CE4A.260930.018 / 17096306`，`userdebug` / `test-keys`**（支持 `adb root`） |
+| 模拟器进程与启动参数 | `emulator.exe` PID `8284`（子 qemu `27984`），参数 `-avd Pixel_10 -no-snapshot-save -no-snapshot-load -no-boot-anim`（不加载/保存快照） |
+| SystemUI 部署方式 | **内存中的目录级 bind mount**：`/data/local/tmp/sysui-romflags-1798093476` → `/system_ext/priv-app/SystemUI`；底层只读 `/system_ext` 与官方原版 `SystemUI.apk` 完全未动 |
+| 当前挂载 APK | 普通构建 `./gradlew :app:assembleDebug --console=plain --max-workers=4` 产出的 `app-debug.apk`（SHA-256 `05186e80297521fb...`，`minSdk=35 targetSdk=35`、`DEBUGGABLE`），挂载内文件 sha256 与本地完全一致 |
+| 当前运行状态 | SystemUI PID `24606` 稳定，0 FATAL / 0 ANR；通知卡片已恢复独立浅色圆角卡片，Dual Shade 通知面板/QS/锁屏显示正常 |
+| 持久性边界 | **重启 zygote 挂载保留；模拟器关机/冷重启或 `adb reboot` 后 bind mount 丢失、恢复官方原版 SystemUI**（`/data` 设置保留），重启后按文档 §6.2 重新 bind mount 即可，无需刷机 |
+| 当前开启 flag | jar 编译期 `Flags`：**357 个非刻意项 = ROM 100%**，**11 个刻意项保持 `true`**（`dualShade` 等 6 个 + 通知修复 5 个）；设备设置 `dual_shade=1`；`FeatureFlagsClassic` 覆盖仅 `bigpicture_notification_lazy_loading=true`（持久化在 `Settings.Global`） |
+| 构建与 Git | SDK 在 `C:\Users\peigen1.chen\AppData\Local\Android\Sdk`（SysUISdk 保持官方 r2 未改）；Gradle 9.5.0 + JVM 21.0.13.1；本地 `main` 跟踪 `github/android17-qpr2`（远端在 `43de122f`，本地 `8f48d304`、`d5890fa4` 等后续 commit 未 push，原因：公司网络拦截出站 GitHub TCP） |
+
 ## 维护期修复（2026-10-03 → 2026-10-04）
 
 Studio Sync 的 `androidApis → MockableJarTransform` 故障已用 **真实 SDK optional bridge**

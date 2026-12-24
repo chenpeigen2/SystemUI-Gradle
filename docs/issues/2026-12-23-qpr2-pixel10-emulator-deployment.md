@@ -130,3 +130,64 @@
 - 最终部署 APK：`app/build/outputs/apk/debug/app-debug-qpr2-flexiglass.apk`（SHA-256 `4b7d2b4104922325f31683884cdf84763a42bca8b83808835e93b6890afa39e6`，204,209,681 B）。
 - 压测：5 轮锁屏/解锁 + 左右下拉分离面板切换后，SystemUI PID 始终为 `17506`（无重启），crash buffer FATAL 0、主日志真实 FATAL 0；`KeyguardSoundStartable`（14ms）与 `KeyguardStateCallbackStartable`（32ms）均正常启动。
 - 可复用脚本（位于 `.gradle/` gitignored 目录）：`.gradle/patch_flags_jar.py`（通用 `.class` 布尔方法常量补丁）、`.gradle/build_flags_apk.py`（`--patch method=true` 多参数增量构建 + 自动恢复与 DEX 校验）。
+
+---
+
+## 2026-12-24 追加：直接提交资源对齐的 jar / AAR，普通编译开箱可用（本机本地 commit）
+
+### 背景
+
+此前 ROM 资源对齐与 flag 补丁是通过构建前临时替换 `libs/` 文件、构建后再还原的方式做的，普通 `./gradlew :app:assembleDebug` 直接跑出来的包与 ROM `CE4A.260930.018` 的资源表不一致。
+用户明确要求：**把修改后的 `framework.jar`、`systemui-flags.jar` 和预编译 AAR 本身直接改好并提交**，让不跑任何临时替换脚本的普通编译直接产出能在该 ROM 正常运行的 SystemUI（仅本地 commit，不 push）。
+
+### 为什么不用修改 SysUISdk `android.jar`
+
+ROM `framework-res.apk` 与源码分支 SysUISdk 相差 2 个多出来的资源（源码多）：
+
+- `array/config_allowlistPersonalContextAgentUnderstanders`（SDK `0x1070010`）
+- `integer/config_temporaryBrightnessTimeout`（SDK `0x10e017f`）
+
+使得其后的 `array` 表 ID 偏移 `+328`（即后续每项 `+1`）、`integer` 表后续每项 `+1`（共 453 个 `array`/`integer` 条目 ID 不同）。
+但经检查：
+
+- 这 2 个多出来的资源均未被 SystemUI 源码或 XML 引用。
+- XML（含全部源码模块 `res` 及所有预编译 AAR 的 XML）里仅有 **2 处** `@android:integer/config_shortAnimTime`（`slide_in_up.xml` / `slide_out_down.xml`），且 `config_shortAnimTime` 的 ID 在 SDK 与 ROM 中**完全相等**（均为 `0x10e0000`，排在偏移点之前）。
+- 因此 AAPT2 链接资源时**不需要改 SysUISdk 的 `android.jar`**（用户的 `C:\Users\peigen1.chen\AppData\Local\Android\Sdk\platforms\android-SysUISdk` 全程未改动，与官方 zip 逐字节一致）。
+
+真正内联旧 ID 的是 Java/Kotlin `.class` 字节码里的 `R.array` / `R.integer` 常量。
+
+### 提交进 `libs/` 的二进制改动与生成脚本
+
+1. **`libs/compile/jars/framework.jar`**
+   - 按 ROM `framework-res.apk` 中同名资源 ID 改写 `R$*` 字段的 `ConstantValue` 属性（共 **490** 个 `R` 常量字段值变化）。
+   - 生成脚本：`tools/patch_framework_jar_rom_r.py`（提交的 jar 由该脚本原样生成，SHA-256 一致；javac 和 Kotlin 均从该 `framework.jar` 内联到 ROM 常量）。
+2. **`libs/runtime/jars/systemui-flags.jar`**
+   - 把 `com.android.systemui.Flags` 的 6 个无参布尔方法字节码从 `iconst_0; ireturn` 改为 `iconst_1; ireturn`：`dualShade`、`playKeyguardSoundsInFlexiglass`、`keyguardStateCallbackStartableRefactor`、`bouncerTransitionStateToSnapshotflow`、`deprecateAlternateBouncerKeyguardState`、`composeBouncer`。
+   - 生成脚本：`tools/package_flags_jar_patched.py`。
+3. **`SettingsLib` 和 `WindowManager-Shell` AAR**（`libs/runtime/aars/` 与 Maven 实际消费的 `libs/runtime/maven/` 副本同步改）：
+   - `SettingsLib`：13 个 `CONSTANT_Integer` 常量池条目改为 ROM ID。
+   - `WindowManager-Shell`：3 个 `CONSTANT_Integer` 常量池条目改为 ROM ID。
+   - 合计 16 个 `CONSTANT_Integer` 池条目（对应此前 DEX 中那 16 条旧 `const` 指令，涉及 `PosturesHelper`、`PostureDeviceStateConverter`、`DreamBackend`、`ApplicationsState$20`、`DeviceStateAutoRotateSettingManagerImpl`、`DeviceStateAutoRotateSettingUtils`、`DataUsageController`、`DevicePostureController`、`TabletopModeController`、`SplitScreenUtils`）。原地改 `CONSTANT_Integer` 值，字节长度与 CP 索引完全不变。
+   - 生成脚本：`tools/patch_aar_class_constants.py`。
+
+### `gradle.properties` 改动
+
+- `org.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8`（原为 `-Xmx16g`，Windows 下 32GB 物理内存配 16g 堆叠加 Kotlin daemon 会触发 `mmap failed` OOM）。
+- 新增 `kotlin.daemon.jvm.options=-Xmx6g`，避免 Kotlin 守护进程无上限抢内存。
+
+### 测试与验证结果
+
+- 单元测试：`tools/tests/test_rom_alignment_patches.py`（3 个用例全过，测试 AAR 常量原地改写、AAR 资源保持、布尔 flag 方法翻转与 JAR 打包）。运行命令：`uv run python -m pytest tools/tests/test_rom_alignment_patches.py -q`。
+- **普通构建（无任何临时替换脚本、无 init 脚本）**：`./gradlew :app:assembleDebug --console=plain --max-workers=4` → **`BUILD SUCCESSFUL in 15m 31s`，0 编译错误**；产出原封不动的 `app/build/outputs/apk/debug/app-debug.apk`（219,688,858 B，SHA-256 前缀 `144b617e18c45c52`）。
+- **aconfig 引用门禁**：`uv run python tools/check_aconfig_jarjar_references.py --apk app/build/outputs/apk/debug/app-debug.apk` → **`RESULT=PASS`**（14 个 DEX，100,274 个类，old-owner 违规引用 0，hidden target 定义 0）。未对该 APK 做任何事后改包。
+- **Pixel 10 模拟器（`emulator-5554`）实测**：
+  - 部署方式：全新临时目录 `/data/local/tmp/sysui-plain-...` 推送普通 `app-debug.apk`，`touch` 更新时间戳、`chown 0:0`、`chmod 755/644`、`chcon u:object_r:system_file:s0`，目录级 `mount --bind` 覆盖 `/system_ext/priv-app/SystemUI`，`settings put secure dual_shade 1`，清理 `/data/dalvik-cache/*SystemUI*` 后 `setprop ctl.restart zygote`。（踩坑记录：覆盖同一复用路径且不刷新 mtime 会让 PMS 继续沿用缓存的 stock `ApplicationInfo`（`minSdk=37`、无 `DEBUGGABLE`），导致布局错位。）
+  - 运行结果：`boot_completed=1`，连续 4 次（间隔 5s）采样 PID 恒定为 `2301`（无重启循环）；`dumpsys package` 显示 `minSdk=35 targetSdk=35` 且带 `DEBUGGABLE`；`logcat -b crash` **FATAL EXCEPTION = 0**；近 3000 行 main 日志 **FATAL/ANR = 0**。
+  - 用户的物理手机 `EUUWHUMNUST47X7L` 全程未触碰。
+
+### 本机 Git 辅助状态说明（非入库改动）
+
+- `.git/config` 设置了本地 `core.fileMode=false` 与 `core.autocrlf=false`（防止 `git checkout`/`reset` 把文本改成 CRLF；Gradle aconfig repackaging 规则文件严格要求 LF 且末尾恰好一个换行）。
+- `local.properties` 的 `sdk.dir` 指向标准 SysUISdk 所在 SDK 根 `C:\Users\peigen1.chen\AppData\Local\Android\Sdk`（gitignored）。
+- 此前 checkout 曾用系统全局 `core.autocrlf=true` 把 465 个文本文件写成 CRLF；现已将全部内容恢复为与 HEAD blob 完全一致的 LF 原字节。因 `.git/index` 的 stat 时间戳未刷新，`git status` 可能显示若干 `M` 但 `git diff` 内容差异为 0；未 push 任何远端。
+

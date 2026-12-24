@@ -229,3 +229,68 @@ adb -s emulator-5554 shell timeout 8 am broadcast -a com.android.systemui.action
   - 发送 2 条测试通知验证卡片渲染与分组：正常显示分组卡片（2 计数徽标、展开箭头、`全部清除` 按钮、间距/圆角正常）。截图保存在 `app/build/outputs/apk/debug/verify-screenshots/notif-flags-real-notifications.png`（build 目录，不入 git）。
   - **模拟器测试小贴士（本次实测发现）**：若已执行 `adb root`，直接运行 `cmd notification post` 会因调用方包名解析为 `"root"` 触发系统服务 `PackageManager$NameNotFoundException: root` 导致通知被丢弃。这是 `adb root` 的 UID 0 副作用，与 SystemUI 无关；用 `adb shell su 2000 cmd notification post -t <标题> <tag> <正文>`（UID 2000 对应真实存在的 `com.android.shell`）即可正常发送显示。
 
+---
+
+## 2026-12-24 追加三：通知卡片底色透明根因修复与全量 flag 按 ROM 对齐
+
+### 背景与用户规则
+
+用户反馈：Dual Shade 通知栏里“通知和面板融合到一起、很丑”（通知文字直接飘在面板背景上，每条通知没有独立卡片底色）。随后用户明确要求：
+> 看之前的 apk（官方 ROM `SystemUI.apk`）的 flag 开关情况和现在的 flag 开关情况，**除非是我们特意打开的，不然都以之前 ROM 的为准**。
+
+### 1. 卡片底色透明的直接根因（代码级闭环）
+
+- 通知卡片背景 `notification_material_bg.xml` 第一层 `<shape><solid android:color="@color/materialColorSurfaceContainerHigh"/></shape>` 默认是不透明浅灰白，普通卡片在 `usesTransparentBackground()`（shade 下 `mOnKeyguard=false` 时为 `mIsBlurSupported`）为 true 时计算色为 `mNormalColor = SurfaceEffectColors.surfaceEffect1()`（ROM 中 `customColorSurfaceEffect1` → `system_surface_effect_1_light` = `#8afaf8fe`，叠在面板上呈柔和浅色磨砂卡片）。
+- `ActivatableNotificationView.setBackgroundTintColor(int color)` 中：
+  ```java
+  if (notificationBackgroundTintOptimization() && color == mNormalColor) {
+      color = 0;
+  }
+  mBackgroundNormal.setTint(color); // NotificationBackgroundView.setTint -> GradientDrawable.setColor(0)
+  ```
+  当 `notificationBackgroundTintOptimization()` 为 `true` 时会把 `color` 改成 `0` 传给 `GradientDrawable.setColor(0)`，把 XML 默认底色覆盖为 **`0x00000000` 全透明**（底部“全部清除”胶囊走 `FooterView` 普通背景，所以仍可见）。
+- **官方 ROM 反汇编铁证**：官方 ROM（`CE4A.260930.018`，从模拟器底层分区经 `exec-out` + `umount -l` 读取底层 `SystemUI.apk`）的 `ActivatableNotificationView.setBackgroundTintColor` 字节码里**没有 `color = 0` 块**（R8 把 `notificationBackgroundTintOptimization` 内联为 **`false`**），而官方 `NotificationBackgroundView.setTint(I)V` 与源码一致（无条件 `setColor`）。同时官方 `BlurUtils` 内联结果证实官方 `Flags.dualShade()` 编译期常量为 `false`（Dual Shade 在该 ROM 默认关闭，用户要求开启故我们保留 `dualShade=true`）。
+- **Soong jar 的来源差异**：`libs/runtime/jars/systemui-flags.jar` 原样取自 Soong `systemui-flags` 中间产物，其中 `notificationBackgroundTintOptimization` 和 `gateUnlockedScreenOffOnControl` 为 `iconst_1`（`true`），而官方 ROM 实际值均为 `false`。这两个 flag **不在** `/system/etc/aconfig` 存储（非存储型 flag），因此 `aflags` 列表里看不到名字，需按下述 `should_include_flag` 规则判定。
+
+### 2. 官方 ROM 368 个 `Flags` 真值的精确判定（非启发式）
+
+读取官方 ROM 源码编译器（AOSP `platform/build` `tools/aconfig` Rust 源码）核实：
+- `commands.rs` 中 `DEFAULT_FLAG_STATE = ProtoFlagState::DISABLED`；多个 `--values` 文件按顺序合并、后出现的覆盖先出现的；`parse_flags` 中 `should_include_flag(pf)` 定义为：
+  `!(is_platform_container && pf.state == DISABLED && pf.permission == READ_ONLY)`。
+- `storage/flag_info.rs`、`flag_table.rs`、`flag_value.rs` 在生成 `/system/etc/aconfig/flag.{info,map,val}` 前全部执行 `.retain(|b| should_include_flag(b))`（而 `aflags list` 正是读取这套存储）。
+- 实测 ROM `aflags list` 中包名严格为 `com.android.systemui`（排除 `com.android.systemui.shared.*`）的条目共 **159 条，全部为 `(enabled, default, read-only)`，0 条 `disabled`**。因此对这 368 个 flag（`permission=READ_ONLY`）存在**双向充要条件**：
+  **`Flags.foo()` 编译期返回 `true` ⟺ `<flag_name>` 出现在 `aflags list` 的 `com.android.systemui.*` `enabled` 集合（159 个）里；其余 209 个在官方 ROM 的编译期值必为 `false`。**
+- 交叉验证全部吻合：官方 ROM 的 159 个存储开启项在我们当前 jar 里**159/159 全部已是 `true`**；`notificationBackgroundTintOptimization` 与 `dualShade` 由上述规则均为 `false`（与上面官方 ROM 字节码反汇编结果一致）；`scene_container` 为 `true`。
+- 方法名↔flag 名映射用 `FLAG_<snake.upper()>` 常量名与 `format_java_method_name` 做 **368/368 严格双射断言**（无缩写转换歧义）。
+- 全量对比结论：
+  - **未打任何补丁的原始 Soong `systemui-flags.jar`（`f20e92df` 基线）与 ROM 只有 2 个差异**：`gateUnlockedScreenOffOnControl`（`true`→ROM `false`）与 `notificationBackgroundTintOptimization`（`true`→ROM `false`），其余 **366/368 一致**。
+  - 保留我们本次会话**刻意打开的 11 个 `Flags` 常量**为 `true`：
+    - Dual Shade / Flexiglass / bouncer 6 个：`dualShade`、`playKeyguardSoundsInFlexiglass`、`keyguardStateCallbackStartableRefactor`、`bouncerTransitionStateToSnapshotflow`、`deprecateAlternateBouncerKeyguardState`、`composeBouncer`；
+    - 通知修复 5 个（用户明确要求开启）：`dualShadePinnedHunFix`、`fixDualShadeNsslAlphaOverlap`、`notificationMarkHunSeen`、`notificationAddXOnHoverToDismiss`、`notificationXButtonClipFix`。
+  - **最终效果：357 个非刻意 flag 与官方 ROM 100% 一致（0 差异），11 个刻意打开的 flag 保持 `true`**。
+  - 运行期 `FeatureFlagsClassic`：检查 `Settings.Global` 中 `systemui/flags/` 前缀 key，确认只有刻意开启的 `bigpicture_notification_lazy_loading={"type":"boolean","value":true}`，无其他遗留覆盖，保持不变。
+
+### 3. 可复现生成命令（纯 `tools/` 脚本，从 pristine `f20e92df` 基线一次生成）
+
+```bash
+git show f20e92df:libs/runtime/jars/systemui-flags.jar > .gradle/systemui-flags-base.jar
+uv run python tools/package_flags_jar_patched.py   --input .gradle/systemui-flags-base.jar   --output .gradle/systemui-flags-final.jar   --patch dualShade=true   --patch playKeyguardSoundsInFlexiglass=true   --patch keyguardStateCallbackStartableRefactor=true   --patch bouncerTransitionStateToSnapshotflow=true   --patch deprecateAlternateBouncerKeyguardState=true   --patch composeBouncer=true   --patch dualShadePinnedHunFix=true   --patch fixDualShadeNsslAlphaOverlap=true   --patch notificationMarkHunSeen=true   --patch notificationAddXOnHoverToDismiss=true   --patch notificationXButtonClipFix=true   --patch notificationBackgroundTintOptimization=false   --patch gateUnlockedScreenOffOnControl=false
+cp .gradle/systemui-flags-final.jar libs/runtime/jars/systemui-flags.jar
+```
+
+- 最终 `libs/runtime/jars/systemui-flags.jar` SHA-256：`59d326ec79fc12e0926f53396dd1ed71fba67b23042c72ac736a7fd7736b0ddc`。
+- `uv run python -m pytest tools/tests/test_rom_alignment_patches.py -q` → **3 passed**；本地脚本额外断言 368 方法中 357 非刻意项 == ROM、11 刻意项 == `True` 全通过。
+
+### 4. 普通构建与 Pixel 10 模拟器验证（2026-12-24）
+
+- **普通构建（无临时替换脚本、无 init 脚本）**：`./gradlew :app:assembleDebug --console=plain --max-workers=4` → **`BUILD SUCCESSFUL in 31s`，0 错误**。
+- **aconfig 门禁**：`uv run python tools/check_aconfig_jarjar_references.py --apk app/build/outputs/apk/debug/app-debug.apk` → **`RESULT=PASS`**（14 个 DEX，0 违规）。
+- **部署（`emulator-5554`，全新目录 bind mount）**：
+  - 新目录 `/data/local/tmp/sysui-romflags-1798093476`（`chown 0:0`、`chmod`、`chcon u:object_r:system_file:s0`、`umount -l`（幂等忽略非挂载错误）、`mount --bind`、`touch`、`chcon`、清 `/data/dalvik-cache/*SystemUI*` 后重启 zygote）。
+  - `mountinfo` 与 `sha256sum` 核验：挂载内 `SystemUI.apk` SHA-256 前缀 `05186e80297521fb` 与本地 `app-debug.apk` 完全一致。
+  - `dumpsys package` 确认 `minSdk=35 targetSdk=35`、`flags=[ SYSTEM DEBUGGABLE ... ]`；`dual_shade=1`；`lockscreen.disabled=0`、`locksettings set-disabled false` 恢复正常锁屏默认。
+  - SystemUI PID 在展开/收起通知面板、展开 QS 设置面板、锁屏/点亮/解锁全流程中始终为 `24606` 未变，`logcat -b crash` FATAL 数 = **0**，main 日志 FATAL/ANR 数 = **0**。
+  - 视觉结果（截图保存在 `app/build/outputs/apk/debug/verify-screenshots/` 下，不入 git）：
+    - `romflags-aligned-notifications.png`：每条通知恢复独立浅色圆角磨砂卡片；分组通知展开后外层圆角卡片包裹、内部子项分隔线清晰、带展开/收起箭头；静音区卡片独立，底部“全部清除”等胶囊按钮层次分明，不再与面板融合。
+    - `romflags-aligned-qs.png`：QS 磁贴卡片正常（QS 亮度条蓝条内出现齿轮图标的现象在本轮 flag 对齐前后均存在，属于独立的亮度条绘制/资源问题，非本轮通知卡片问题）。
+    - `romflags-aligned-keyguard.png`：锁屏时钟、日期、底部锁图标与通知入口图标显示正常。

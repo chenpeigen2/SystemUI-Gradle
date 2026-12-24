@@ -6,9 +6,10 @@
 
 ### 1.1 `com.android.systemui.Flags`（Aconfig 编译期常量，共 368 个）
 
-- **368 个全部是编译期 `iconst_0`/`iconst_1` 常量方法**（`libs/runtime/jars/systemui-flags.jar`），所以技术上**368 个都能改开或改关**——用 `.gradle/patch_flags_jar.py` 改 `Flags.class` 方法返回字节，再用 `.gradle/build_flags_apk.py --patch 方法名=true` 做约 1 分钟的增量构建即可（构建后 git 内 `systemui-flags.jar` 自动恢复原字节）。
+- **368 个全部是编译期 `iconst_0`/`iconst_1` 常量方法**（`libs/runtime/jars/systemui-flags.jar`），所以技术上**368 个都能改开或改关**——直接通过 `uv run python tools/package_flags_jar_patched.py --input <jar> --output <out.jar> --patch 方法名=true|false`（可重复多个 `--patch`）生成并提交 `libs/runtime/jars/systemui-flags.jar`，普通 `./gradlew :app:assembleDebug` 即可生效（无需临时替换脚本）。
+- **与 Pixel 10 ROM（`CE4A.260930.018`）对齐（2026-12-24 追加）**：原始 Soong jar 与官方 ROM 的 368 个 `Flags` 常量只有 2 个非刻意差异（`gateUnlockedScreenOffOnControl` 与 `notificationBackgroundTintOptimization`，Soong `true` / ROM `false`）。按用户规则，**357 个非刻意 flag 已全部 100% 对齐官方 ROM 默认值，11 个刻意打开的 flag 保持 `true`**（详见下条及 issue 文档 2026-12-24 追加三）。
 - **但开启是否有效果/是否安全分 4 类**：
-  1. **源码有引用、非调试开关（可改开，需验证）**：默认 false 且源码引用文件数 > 0 的共 174 个，其中 6 个 Dual Shade/Flexiglass flag（下表标 ★）与 5 个通知相关 flag（下表标 ★通知补丁开，分别为 `dualShadePinnedHunFix`、`fixDualShadeNsslAlphaOverlap`、`notificationMarkHunSeen`、`notificationAddXOnHoverToDismiss`、`notificationXButtonClipFix`）已直接补丁进并提交 `libs/runtime/jars/systemui-flags.jar`，普通编译即可生效，其余可逐个/分批开启测试。
+  1. **源码有引用、非调试开关（可改开，需验证）**：默认 false 且源码引用文件数 > 0 的共 174 个。其中已补丁进并提交到 `libs/runtime/jars/systemui-flags.jar` 保持 `true` 的**刻意开启项共 11 个**：6 个 Dual Shade/Flexiglass 与 bouncer 补丁 flag（`dualShade` 及 5 个表中标 ★补丁开 的项）与 5 个通知相关 flag（下表标 ★通知补丁开：`dualShadePinnedHunFix`、`fixDualShadeNsslAlphaOverlap`、`notificationMarkHunSeen`、`notificationAddXOnHoverToDismiss`、`notificationXButtonClipFix`）；此外 `gateUnlockedScreenOffOnControl` 和 `notificationBackgroundTintOptimization` 两项原本为 true 已按 ROM 对齐为 false（下表备注注明）。其余可逐个/分批开启测试。
   2. **源码零引用（33 个）**：源码里既没调用方法也没用 `FLAG_*` 常量（也不排除通过 aconfig `DeviceConfig` 服务端间接读取，但 SystemUI 代码内不引用），在 SystemUI 里开启基本无效果。
   3. **调试/日志/协程陷阱（不建议开）**：如 `do_not_use_run_blocking`（阻塞主线程模型）、`do_not_use_immediate_coroutine_dispatcher`、`notification_debug_drawing`（调试绘制）、`enable_layout_tracing`、`notification_developer_logging`、`example_flag`、`enforce_value_animator_trace_name`、`sysui_teamfood` 等。
   4. **包装层已隐式生效**：如 `mediaControlsInCompose()` jar 返回 false，但 `MediaControlsInComposeFlag.isEnabled = mediaControlsInCompose() || SceneContainerFlag.isEnabled`，因 `scene_container` 已开，其功能在运行时**已经生效**。
@@ -17,7 +18,7 @@
 
 - 在 `DEBUGGABLE` 构建上使用 `FeatureFlagsClassicDebug`，官方支持运行期覆盖（`FeatureFlagsClassicDebug.java` 注释）：
   - `adb shell cmd statusbar flag <id> <on|off|toggle|erase>`
-  - `adb shell am broadcast -a com.android.systemui.action.SET_FLAG --ei id <id> [--ez value <0|1>]`（不带 `--ez value` 恢复默认）
+  - `adb shell am broadcast -a com.android.systemui.action.SET_FLAG --es name <flag_name> [--ez value true|false]`（不带 `--ez value` 恢复默认；`FeatureFlagsClassicDebug.handleSetFlag` 实测读取 extra `name`/`value`，注释里的 `--ei id` 已过时；建议外层包 `timeout 8`，切勿裸跑不带参数的 `cmd statusbar flag`）。
 - ⚠️ **实测踩坑**：本次执行**不带参数**的裸 `cmd statusbar flag` 导致 `system_server` 与 SystemUI binder 卡死、模拟器无响应（已冷重启恢复并重新挂载 Dual+Flexiglass 构建）。若使用请务必：**带全 `<id> <on|off|toggle|erase>` 参数 + 外层 `timeout` 保护**，或优先用 `am broadcast` 小步验证。另 `releasedFlag` 在 release 构建锁死默认值。
 
 ## 2. `FeatureFlagsClassic` 56 个条目完整列表
@@ -179,7 +180,7 @@
 | `flexiglassAospSliceView` | `flexiglass_aosp_slice_view` | true | 1 | 默认开 |
 | `flexiglassReportExpensiveFrames` | `flexiglass_report_expensive_frames` | true | 1 | 默认开 |
 | `focusAnythingOnBouncer2` | `focus_anything_on_bouncer_2` | true | 10 | 默认开 |
-| `gateUnlockedScreenOffOnControl` | `gate_unlocked_screen_off_on_control` | true | 1 | 默认开 |
+| `gateUnlockedScreenOffOnControl` | `gate_unlocked_screen_off_on_control` | false | 1 | 已对齐 ROM=false（原 Soong=true） |
 | `glanceableHubAllowKeyguardWhenDreaming` | `glanceable_hub_allow_keyguard_when_dreaming` | false | 3 |  |
 | `hideNavigationBarsOnLockscreenIfBouncerHasBackButton` | `hide_navigation_bars_on_lockscreen_if_bouncer_has_back_button` | false | 1 | 仅1处引用 |
 | `keyguardRemoveImeFocus` | `keyguard_remove_ime_focus` | false | 1 | 仅1处引用 |
@@ -289,7 +290,7 @@
 | `notificationAmbientSuppressionAfterInflation` | `notification_ambient_suppression_after_inflation` | false | 1 | 仅1处引用 |
 | `notificationAnimatedActionStyle2026` | `notification_animated_action_style_2026` | true | 0 | 默认开 |
 | `notificationAvalancheSuppression` | `notification_avalanche_suppression` | true | 0 | 默认开 |
-| `notificationBackgroundTintOptimization` | `notification_background_tint_optimization` | true | 1 | 默认开 |
+| `notificationBackgroundTintOptimization` | `notification_background_tint_optimization` | false | 1 | 已对齐 ROM=false（修复通知卡片透明） |
 | `notificationChildrenContainerMinHeight` | `notification_children_container_min_height` | true | 1 | 默认开 |
 | `notificationColorUpdateLogger` | `notification_color_update_logger` | false | 2 | 调试/高危 |
 | `notificationDebugDrawing` | `notification_debug_drawing` | false | 2 | 调试/高危 |

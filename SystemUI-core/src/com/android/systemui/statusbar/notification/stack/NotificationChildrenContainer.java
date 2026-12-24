@@ -64,6 +64,10 @@ import com.android.systemui.statusbar.notification.row.wrapper.NotificationHeade
 import com.android.systemui.statusbar.notification.row.wrapper.NotificationViewWrapper;
 import com.android.systemui.statusbar.notification.shared.AlphaPropagationHelper;
 import com.android.systemui.statusbar.notification.shared.ParentAlphaListener;
+// CONV_ADD BEGIN: notif-group-style-ext
+import org.aosp.sysui.ext.features.notification.NotificationGroupStyleEx;
+import org.aosp.sysui.ext.notification.group.NotificationGroupStyleOverlayHost;
+// CONV_ADD END
 
 import java.util.ArrayList;
 import java.util.List;
@@ -133,6 +137,10 @@ public class NotificationChildrenContainer extends ViewGroup
     @Nullable private BundleHeaderViewModel mBundleHeaderViewModel;
     private BundleHeaderViewWrapper mBundleHeaderWrapper;
 
+    // CONV_ADD BEGIN: notif-group-style-ext
+    private final NotificationGroupStyleOverlayHost mGroupStyleHost =
+            new NotificationGroupStyleOverlayHost(this);
+    // CONV_ADD END
     private NotificationHeaderView mGroupHeader;
     private NotificationHeaderViewWrapper mGroupHeaderWrapper;
     private NotificationHeaderView mMinimizedGroupHeader;
@@ -208,6 +216,12 @@ public class NotificationChildrenContainer extends ViewGroup
 
         mCollapsedBottomPadding = res.getDimensionPixelOffset(
                 R.dimen.notification_children_collapsed_bottom_padding);
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mChildPadding = mGroupStyleHost.resolveChildPaddingPx(mChildPadding);
+        mDividerHeight = mGroupStyleHost.resolveDividerHeightPx(mDividerHeight);
+        mCollapsedBottomPadding =
+                mGroupStyleHost.resolveCollapsedBottomPaddingPx(mCollapsedBottomPadding);
+        // CONV_ADD END
         mEnableShadowOnChildNotifications =
                 res.getBoolean(R.bool.config_enableShadowOnChildNotifications);
         mShowGroupCountInExpander =
@@ -269,6 +283,9 @@ public class NotificationChildrenContainer extends ViewGroup
             mGroupHeader.layout(0, 0, mGroupHeader.getMeasuredWidth(),
                     mGroupHeader.getMeasuredHeight());
         }
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mGroupStyleHost.layoutExpandedHeader(getHeaderHeight());
+        // CONV_ADD END
         if (mMinimizedGroupHeader != null) {
             mMinimizedGroupHeader.layout(0, 0,
                     mMinimizedGroupHeader.getMeasuredWidth(),
@@ -326,6 +343,9 @@ public class NotificationChildrenContainer extends ViewGroup
         if (mGroupHeader != null) {
             mGroupHeader.measure(widthMeasureSpec, headerHeightSpec);
         }
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mGroupStyleHost.measureExpandedHeader(widthMeasureSpec, getHeaderHeight());
+        // CONV_ADD END
         if (mMinimizedGroupHeader != null) {
             mMinimizedGroupHeader.measure(widthMeasureSpec, headerHeightSpec);
         }
@@ -533,6 +553,10 @@ public class NotificationChildrenContainer extends ViewGroup
         resetHeaderVisibilityIfNeeded(mGroupHeader, calculateDesiredHeader());
         updateHeaderVisibility(false /* animate */);
         updateChildrenAppearance();
+
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mGroupStyleHost.onGroupHeaderSet(mGroupHeader, mHeaderClickListener, mChildrenExpanded);
+        // CONV_ADD END
 
         Trace.endSection();
     }
@@ -1090,6 +1114,10 @@ public class NotificationChildrenContainer extends ViewGroup
             }
         }
         updateChildrenClipping();
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mGroupStyleHost.applyState(
+                mAttachedChildren, mGroupHeader, mChildrenExpanded, isExpanding, expandFraction);
+        // CONV_ADD END
     }
 
     private void updateChildrenClipping() {
@@ -1313,7 +1341,21 @@ public class NotificationChildrenContainer extends ViewGroup
             }
         }
         updateHeaderTouchability();
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mGroupStyleHost.onChildrenExpandedChanged(mGroupHeader, childrenExpanded);
+        // CONV_ADD END
     }
+
+    // CONV_ADD BEGIN: notif-group-style-ext
+    public void setNotificationGroupStyleEx(@NonNull NotificationGroupStyleEx styleEx) {
+        mGroupStyleHost.setStyleEx(styleEx);
+        initDimens();
+        if (mGroupHeader != null) {
+            mGroupStyleHost.onGroupHeaderSet(mGroupHeader, mHeaderClickListener, mChildrenExpanded);
+        }
+        requestLayout();
+    }
+    // CONV_ADD END
 
     public void setContainingNotification(ExpandableNotificationRow parent) {
         mContainingNotification = parent;

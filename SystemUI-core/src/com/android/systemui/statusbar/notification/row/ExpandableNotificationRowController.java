@@ -69,6 +69,9 @@ import com.android.systemui.statusbar.notification.headsup.HeadsUpManager;
 import com.android.systemui.statusbar.notification.people.PeopleNotificationIdentifier;
 import com.android.systemui.statusbar.notification.row.dagger.NotificationRowScope;
 import com.android.systemui.statusbar.notification.stack.NotificationChildrenContainerLogger;
+// CONV_ADD BEGIN: notif-group-style-ext
+import org.aosp.sysui.ext.features.notification.NotificationGroupStyleEx;
+// CONV_ADD END
 import com.android.systemui.statusbar.notification.stack.NotificationListContainer;
 import com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayoutController;
 import com.android.systemui.statusbar.notification.stack.ui.view.NotificationRowStatsLogger;
@@ -118,6 +121,9 @@ public class ExpandableNotificationRowController implements NotifViewController 
     private final StatusBarStateController mStatusBarStateController;
     private final MetricsLogger mMetricsLogger;
     private final NotificationChildrenContainerLogger mChildrenContainerLogger;
+    // CONV_ADD BEGIN: notif-group-style-ext
+    private final NotificationGroupStyleEx mNotificationGroupStyleEx;
+    // CONV_ADD END
     private final NotificationGutsManager mNotificationGutsManager;
     private final OnUserInteractionCallback mOnUserInteractionCallback;
     private final FalsingManager mFalsingManager;
@@ -277,6 +283,9 @@ public class ExpandableNotificationRowController implements NotifViewController 
             ColorUpdateLogger colorUpdateLogger,
             NotificationRowLogger logBufferLogger,
             NotificationChildrenContainerLogger childrenContainerLogger,
+            // CONV_ADD BEGIN: notif-group-style-ext
+            NotificationGroupStyleEx notificationGroupStyleEx,
+            // CONV_ADD END
             NotificationListContainer listContainer,
             SmartReplyConstants smartReplyConstants,
             SmartReplyController smartReplyController,
@@ -339,6 +348,9 @@ public class ExpandableNotificationRowController implements NotifViewController 
         mDragController = dragController;
         mMetricsLogger = metricsLogger;
         mChildrenContainerLogger = childrenContainerLogger;
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mNotificationGroupStyleEx = notificationGroupStyleEx;
+        // CONV_ADD END
         mColorUpdateLogger = colorUpdateLogger;
         mLogBufferLogger = logBufferLogger;
         mSmartReplyConstants = smartReplyConstants;
@@ -421,6 +433,9 @@ public class ExpandableNotificationRowController implements NotifViewController 
                 mNotificationActivityStarter,
                 mAnimatedNotificationBackgroundProvider,
                 mAnimationStatusRepository);
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mView.setNotificationGroupStyleEx(mNotificationGroupStyleEx);
+        // CONV_ADD END
         mView.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         mView.setOnPinnedSnoozeCallback(mHeadsUpNotificationInteractor::snooze);
         if (mAllowLongPress) {

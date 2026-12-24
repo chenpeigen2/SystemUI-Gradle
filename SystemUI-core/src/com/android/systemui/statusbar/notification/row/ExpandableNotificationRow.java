@@ -141,6 +141,9 @@ import com.android.systemui.statusbar.notification.stack.ExpandableViewState;
 import com.android.systemui.statusbar.notification.stack.MagneticRowListener;
 import com.android.systemui.statusbar.notification.stack.NotificationChildrenContainer;
 import com.android.systemui.statusbar.notification.stack.NotificationChildrenContainerLogger;
+// CONV_ADD BEGIN: notif-group-style-ext
+import org.aosp.sysui.ext.features.notification.NotificationGroupStyleEx;
+// CONV_ADD END
 import com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayout;
 import com.android.systemui.statusbar.notification.stack.SwipeableView;
 import com.android.systemui.statusbar.phone.KeyguardBypassController;
@@ -215,6 +218,9 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
     private NotificationActivityStarter mNotificationActivityStarter;
     private MetricsLogger mMetricsLogger;
     private NotificationChildrenContainerLogger mChildrenContainerLogger;
+    // CONV_ADD BEGIN: notif-group-style-ext
+    private NotificationGroupStyleEx mNotificationGroupStyleEx = NotificationGroupStyleEx.EMPTY;
+    // CONV_ADD END
     private ColorUpdateLogger mColorUpdateLogger;
     private BundleInteractionLogger mBundleInteractionLogger;
     private NotificationDismissibilityProvider mDismissibilityProvider;
@@ -2025,6 +2031,15 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
         return mTranslationWhenRemoved;
     }
 
+    // CONV_ADD BEGIN: notif-group-style-ext
+    public void setNotificationGroupStyleEx(@NonNull NotificationGroupStyleEx styleEx) {
+        mNotificationGroupStyleEx = styleEx;
+        if (mChildrenContainer != null) {
+            mChildrenContainer.setNotificationGroupStyleEx(styleEx);
+        }
+    }
+    // CONV_ADD END
+
     public NotificationChildrenContainer getChildrenContainer() {
         return mChildrenContainer;
     }
@@ -2628,6 +2643,9 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
             mChildrenContainer.setContainingNotification(ExpandableNotificationRow.this);
             mChildrenContainer.onNotificationUpdated();
             mChildrenContainer.setLogger(mChildrenContainerLogger);
+            // CONV_ADD BEGIN: notif-group-style-ext
+            mChildrenContainer.setNotificationGroupStyleEx(mNotificationGroupStyleEx);
+            // CONV_ADD END
 
             mChildrenContainer.setAccessibilityDelegate(mAccessibilityDelegate);
             mTranslateableViews.add(mChildrenContainer);

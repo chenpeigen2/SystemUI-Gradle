@@ -19,6 +19,8 @@ import com.android.systemui.dagger.SysUISingleton
 import dagger.Binds
 import dagger.Module
 import org.aosp.sysui.ext.features.shade.ShadeLayoutEx
+import org.aosp.sysui.ext.features.notification.NotificationGroupStyleEx
+import org.aosp.sysui.ext.features.notification.impl.OplusNotificationGroupStyleExImpl
 import org.aosp.sysui.ext.features.shade.ShadeNotificationActionsEx
 import org.aosp.sysui.ext.features.shade.impl.ShadeLayoutExImpl
 import org.aosp.sysui.ext.features.shade.impl.ShadeNotificationActionsExImpl
@@ -38,4 +40,10 @@ abstract class ShadeExtAospBridgeModule {
     abstract fun bindShadeNotificationActionsEx(
         impl: ShadeNotificationActionsExImpl
     ): ShadeNotificationActionsEx
+
+    @Binds
+    @SysUISingleton
+    abstract fun bindNotificationGroupStyleEx(
+        impl: OplusNotificationGroupStyleExImpl
+    ): NotificationGroupStyleEx
 }

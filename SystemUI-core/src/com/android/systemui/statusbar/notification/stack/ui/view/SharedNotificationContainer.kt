@@ -33,6 +33,9 @@ import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.statusbar.notification.stack.ui.viewmodel.SharedNotificationContainerViewModel.HorizontalPosition
 import com.android.systemui.statusbar.notification.stack.ui.viewmodel.SharedNotificationContainerViewModel.HorizontalPosition.EdgeToMiddle
 import com.android.systemui.statusbar.notification.stack.ui.viewmodel.SharedNotificationContainerViewModel.HorizontalPosition.MiddleToEdge
+// CONV_ADD BEGIN: shade-layout-addon
+import com.android.systemui.statusbar.notification.stack.ui.viewmodel.SharedNotificationContainerViewModel.HorizontalPosition.Centered
+// CONV_ADD END: shade-layout-addon
 
 /**
  * Container for the stack scroller, so that the bounds can be externally specified, such as from
@@ -95,6 +98,12 @@ class SharedNotificationContainer(context: Context, attrs: AttributeSet?) :
                         // parent width.
                         constraintSet.setHorizontalBias(nsslId, /* bias= */ 1f)
                     }
+                    // CONV_ADD BEGIN: shade-layout-addon
+                    is Centered -> {
+                        constrainMaxWidth(nsslId, horizontalPosition.maxWidth)
+                        constraintSet.setHorizontalBias(nsslId, /* bias= */ 0.5f)
+                    }
+                    // CONV_ADD END: shade-layout-addon
                     else -> Unit
                 }
             }

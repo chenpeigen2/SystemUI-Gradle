@@ -33,6 +33,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+// CONV_ADD BEGIN: shade-layout-addon
+import androidx.compose.foundation.layout.fillMaxSize
+// CONV_ADD END: shade-layout-addon
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
@@ -92,6 +95,14 @@ import com.android.compose.modifiers.thenIf
 import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.internal.jank.Cuj
 import com.android.internal.jank.InteractionJankMonitor
+// CONV_ADD BEGIN: shade-layout-addon
+import com.android.systemui.addon.shade.ShadeDimension
+import com.android.systemui.addon.shade.ShadeLayoutAddon
+import com.android.systemui.addon.shade.ShadeLayoutMode.DUAL
+import com.android.systemui.addon.shade.ShadeLayoutPolicy
+import com.android.systemui.addon.shade.ShadeLayoutRequest
+import com.android.systemui.addon.shade.ShadeSurface.QUICK_SETTINGS
+// CONV_ADD END: shade-layout-addon
 import com.android.systemui.Flags
 import com.android.systemui.blur.ui.composable.blur
 import com.android.systemui.brightness.ui.compose.BrightnessSliderContainer
@@ -139,6 +150,9 @@ import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.Au
 import com.android.systemui.volume.panel.component.volume.ui.composable.VolumeSlider
 import com.android.systemui.volume.panel.component.volume.ui.composable.VolumeSliderDimensions
 import dagger.Lazy
+// CONV_ADD BEGIN: shade-layout-addon
+import java.util.Optional
+// CONV_ADD END: shade-layout-addon
 import javax.inject.Inject
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
@@ -153,6 +167,9 @@ constructor(
     private val quickSettingsContainerViewModelFactory: QuickSettingsContainerViewModel.Factory,
     private val notificationStackScrollView: Lazy<NotificationScrollView>,
     private val notificationsPlaceholderViewModelFactory: NotificationsPlaceholderViewModel.Factory,
+    // CONV_ADD BEGIN: shade-layout-addon
+    private val shadeLayoutAddon: Optional<ShadeLayoutAddon>,
+    // CONV_ADD END: shade-layout-addon
 ) : Overlay {
 
     override val key = Overlays.QuickSettingsShade
@@ -176,6 +193,12 @@ constructor(
             rememberViewModel("QuickSettingsShadeOverlayContent", key = coroutineScope) {
                 contentViewModelFactory.create(coroutineScope)
             }
+        // CONV_ADD BEGIN: shade-layout-addon
+        val layoutPolicy =
+            shadeLayoutAddon
+                .map { addon -> addon.layoutFor(ShadeLayoutRequest(QUICK_SETTINGS, DUAL, contentViewModel)) }
+                .orElse(ShadeLayoutPolicy.ORIGINAL)
+        // CONV_ADD END: shade-layout-addon
         val useBrightnessMirrorInOverlay = useBrightnessMirrorInOverlay()
         val quickSettingsContainerViewModel =
             rememberViewModel("QuickSettingsShadeOverlayContainer") {
@@ -233,6 +256,9 @@ constructor(
                 alignmentOnWideScreens = Alignment.End,
                 statusBarHeightPx = contentViewModel.statusBarHeightPx,
                 dimensions = shadeDimensions,
+                // CONV_ADD BEGIN: shade-layout-addon
+                layoutPolicy = layoutPolicy,
+                // CONV_ADD END: shade-layout-addon
                 enableTransparency = contentViewModel.isTransparencyEnabled,
                 addShadow = contentViewModel.addShadow,
                 onScrimClicked = contentViewModel::onScrimClicked,
@@ -262,6 +288,9 @@ constructor(
                 QuickSettingsContainer(
                     contentViewModel = contentViewModel,
                     containerViewModel = quickSettingsContainerViewModel,
+                    // CONV_ADD BEGIN: shade-layout-addon
+                    layoutPolicy = layoutPolicy,
+                    // CONV_ADD END: shade-layout-addon
                 )
             }
             SnoozableHeadsUpPlaceholder(
@@ -294,6 +323,9 @@ private fun useBrightnessMirrorInOverlay(): Boolean {
 private fun ContentScope.QuickSettingsContainer(
     contentViewModel: QuickSettingsShadeOverlayContentViewModel,
     containerViewModel: QuickSettingsContainerViewModel,
+    // CONV_ADD BEGIN: shade-layout-addon
+    layoutPolicy: ShadeLayoutPolicy,
+    // CONV_ADD END: shade-layout-addon
     modifier: Modifier = Modifier,
 ) {
     val isEditing = containerViewModel.editModeViewModel.isEditing
@@ -384,7 +416,13 @@ private fun ContentScope.QuickSettingsContainer(
                 .focusable()
                 .onLayoutRectChanged { currentHeight = it.height }
                 .semantics { paneTitle = accessibilityTitle }
-                .sysuiResTag("quick_settings_container"),
+                // CONV_MOD BEGIN [addon] shade-layout-addon: container fills available height
+                //                .sysuiResTag("quick_settings_container"),
+                .sysuiResTag("quick_settings_container")
+                    .thenIf(layoutPolicy.height == ShadeDimension.FILL_AVAILABLE) {
+                        Modifier.fillMaxSize()
+                    },
+                // CONV_MOD END
         transitionSpec = {
             fadeIn(tween(fadeInDuration, delayMillis = fadeInDelay)) togetherWith
                 fadeOut(tween(fadeOutDuration))
@@ -426,6 +464,9 @@ private fun ContentScope.QuickSettingsContainer(
                     isTransparencyEnabled = contentViewModel.isTransparencyEnabled,
                     volumeSliderViewModel = contentViewModel.volumeSliderViewModel,
                     audioDetailsViewModelFactory = contentViewModel.audioDetailsViewModelFactory,
+                    // CONV_ADD BEGIN: shade-layout-addon
+                    layoutPolicy = layoutPolicy,
+                    // CONV_ADD END: shade-layout-addon
                     modifier = Modifier.sysuiResTag("quick_settings_panel"),
                 )
             }
@@ -443,11 +484,22 @@ private fun ContentScope.QuickSettingsLayout(
     isTransparencyEnabled: Boolean,
     volumeSliderViewModel: AudioStreamSliderViewModel?,
     audioDetailsViewModelFactory: AudioDetailsViewModel.Factory,
+    // CONV_ADD BEGIN: shade-layout-addon
+    layoutPolicy: ShadeLayoutPolicy,
+    // CONV_ADD END: shade-layout-addon
     modifier: Modifier = Modifier,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.padding(horizontal = QuickSettingsShade.Dimensions.HorizontalPadding),
+        // CONV_MOD BEGIN [addon] shade-layout-addon: layout container fills available height
+        //        modifier = modifier.padding(horizontal = QuickSettingsShade.Dimensions.HorizontalPadding),
+        modifier =
+            modifier
+                .padding(horizontal = QuickSettingsShade.Dimensions.HorizontalPadding)
+                .thenIf(layoutPolicy.height == ShadeDimension.FILL_AVAILABLE) {
+                    Modifier.fillMaxSize()
+                },
+        // CONV_MOD END
     ) {
         if (ShadeDimens.IsFullWidth) {
             QuickSettingsOverlayPrivacyChip(qsContainerViewModel.shadeHeaderViewModel)
@@ -491,6 +543,12 @@ private fun ContentScope.QuickSettingsLayout(
                 null
             }
 
+        // CONV_ADD BEGIN: shade-layout-addon
+        val contentModifier =
+            modifier.thenIf(layoutPolicy.height == ShadeDimension.FILL_AVAILABLE) {
+                Modifier.weight(1f)
+            }
+        // CONV_ADD END: shade-layout-addon
         QuickSettingsLayoutContent(
             buildNumberViewModelFactory = buildNumberViewModelFactory,
             showMedia = qsContainerViewModel.showMedia,
@@ -615,6 +673,9 @@ private fun ContentScope.QuickSettingsLayout(
                     enableRevealEffect = TileRevealFlag.isEnabledInDualShade,
                 )
             },
+            // CONV_ADD BEGIN: shade-layout-addon
+            modifier = contentModifier,
+            // CONV_ADD END: shade-layout-addon
         )
     }
 }

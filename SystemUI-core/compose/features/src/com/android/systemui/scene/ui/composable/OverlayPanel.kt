@@ -21,7 +21,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+// CONV_ADD BEGIN: shade-layout-addon
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+// CONV_ADD END: shade-layout-addon
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
@@ -61,6 +65,10 @@ import com.android.mechanics.behavior.VerticalExpandContainerSpec
 import com.android.mechanics.behavior.verticalExpandContainerBackground
 import com.android.mechanics.compose.modifier.motionDriver
 import com.android.mechanics.compose.modifier.rememberMotionDriverState
+// CONV_ADD BEGIN: shade-layout-addon
+import com.android.systemui.addon.shade.ShadeDimension
+import com.android.systemui.addon.shade.ShadeLayoutPolicy
+// CONV_ADD END: shade-layout-addon
 import com.android.systemui.qs.ui.composable.TileRevealFlag
 import com.android.systemui.res.R
 import com.android.systemui.scene.ui.composable.OverlayPanel.Colors
@@ -79,6 +87,9 @@ fun ContentScope.OverlayPanel(
     // TODO(b/519611921): Remove once unified_shade_dimensions is enabled by default.
     statusBarHeightPx: Int,
     dimensions: ShadeContainerDimensions?,
+    // CONV_ADD BEGIN: shade-layout-addon
+    layoutPolicy: ShadeLayoutPolicy = ShadeLayoutPolicy.ORIGINAL,
+    // CONV_ADD END: shade-layout-addon
     enableTransparency: Boolean,
     addShadow: Boolean,
     onScrimClicked: () -> Unit,
@@ -97,13 +108,26 @@ fun ContentScope.OverlayPanel(
     val isFullWidth = ShadeDimens.IsFullWidth
     val panelSpec = rememberPanelExpansionMotion(isFullWidth = isFullWidth)
 
+    // CONV_MOD BEGIN [addon] shade-layout-addon: honor addon width policy over floating half-screen margins
+    //    val panelMargins =
+    //        dimensions?.let { Modifier.padding(it.margins) }
+    //            ?: Modifier.panelContainerPadding(
+    //                isFullWidth,
+    //                alignmentOnWideScreens,
+    //                statusBarHeightPx,
+    //            )
     val panelMargins =
-        dimensions?.let { Modifier.padding(it.margins) }
-            ?: Modifier.panelContainerPadding(
-                isFullWidth,
-                alignmentOnWideScreens,
-                statusBarHeightPx,
-            )
+        if (layoutPolicy.width == ShadeDimension.FILL_AVAILABLE) {
+            Modifier
+        } else {
+            dimensions?.let { Modifier.padding(it.margins) }
+                ?: Modifier.panelContainerPadding(
+                    isFullWidth,
+                    alignmentOnWideScreens,
+                    statusBarHeightPx,
+                )
+        }
+    // CONV_MOD END
 
     Box(modifier) {
         OverlayScrim(showBackgroundColor = enableTransparency, onClicked = onScrimClicked)
@@ -116,6 +140,9 @@ fun ContentScope.OverlayPanel(
                 panelElement = panelElement,
                 panelSpec = panelSpec,
                 panelWidth = dimensions?.width ?: dimensionResource(R.dimen.overlay_panel_width),
+                // CONV_ADD BEGIN: shade-layout-addon
+                layoutPolicy = layoutPolicy,
+                // CONV_ADD END: shade-layout-addon
                 enableTransparency = enableTransparency,
                 addShadow = addShadow,
                 onBackgroundPlaced = onBackgroundPlaced,
@@ -141,6 +168,9 @@ fun ContentScope.VerticalExpandContainer(
     panelElement: ElementKey,
     panelSpec: VerticalExpandContainerSpec,
     panelWidth: Dp,
+    // CONV_ADD BEGIN: shade-layout-addon
+    layoutPolicy: ShadeLayoutPolicy = ShadeLayoutPolicy.ORIGINAL,
+    // CONV_ADD END: shade-layout-addon
     enableTransparency: Boolean,
     addShadow: Boolean,
     onBackgroundPlaced: (bounds: Rect, topRadius: Float, bottomRadius: Float) -> Unit = { _, _, _ ->
@@ -153,6 +183,9 @@ fun ContentScope.VerticalExpandContainer(
     Panel(
         enableTransparency = enableTransparency,
         spec = panelSpec,
+        // CONV_ADD BEGIN: shade-layout-addon
+        layoutPolicy = layoutPolicy,
+        // CONV_ADD END: shade-layout-addon
         modifier =
             Modifier.overscroll(verticalOverscrollEffect)
                 .element(panelElement)
@@ -176,7 +209,18 @@ fun ContentScope.VerticalExpandContainer(
                             )
                     } else Modifier
                 )
-                .width(panelWidth)
+                // CONV_MOD BEGIN [addon] shade-layout-addon: size width/height from addon policy
+                //                .width(panelWidth)
+                .thenIf(layoutPolicy.width == ShadeDimension.ORIGINAL) {
+                    Modifier.width(panelWidth)
+                }
+                .thenIf(layoutPolicy.width == ShadeDimension.FILL_AVAILABLE) {
+                    Modifier.fillMaxWidth()
+                }
+                .thenIf(layoutPolicy.height == ShadeDimension.FILL_AVAILABLE) {
+                    Modifier.fillMaxHeight()
+                }
+                // CONV_MOD END
                 // TODO(440566878): Investigate if this can be optimized by replacing with
                 // onLayoutRectChanged.
                 .onPlaced { coordinates ->
@@ -225,6 +269,9 @@ fun ContentScope.VerticalExpandContainer(
 private fun ContentScope.Panel(
     enableTransparency: Boolean,
     spec: VerticalExpandContainerSpec,
+    // CONV_ADD BEGIN: shade-layout-addon
+    layoutPolicy: ShadeLayoutPolicy,
+    // CONV_ADD END: shade-layout-addon
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)?,
     content: @Composable () -> Unit,
@@ -236,10 +283,28 @@ private fun ContentScope.Panel(
                 .verticalExpandContainerBackground(Colors.panelBackground(enableTransparency), spec)
                 .consumePanelTaps()
     ) {
-        Column {
+        // CONV_MOD BEGIN [addon] shade-layout-addon: keep content below header filling available height
+        //        Column {
+        //            header?.invoke()
+        //            content()
+        //        }
+        Column(
+            modifier =
+                Modifier.thenIf(layoutPolicy.height == ShadeDimension.FILL_AVAILABLE) {
+                    Modifier.fillMaxSize()
+                }
+        ) {
             header?.invoke()
-            content()
+            Box(
+                modifier =
+                    Modifier.thenIf(layoutPolicy.height == ShadeDimension.FILL_AVAILABLE) {
+                        Modifier.weight(1f)
+                    }
+            ) {
+                content()
+            }
         }
+        // CONV_MOD END
     }
 }
 

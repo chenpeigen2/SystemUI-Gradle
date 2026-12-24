@@ -79,6 +79,10 @@ ksp {
 dependencies {
     // tier① SystemUI 自有源码模块（bp static_libs: ["SystemUI-core", ...]）
     implementation(project(":SystemUI-core"))
+    // CONV_ADD BEGIN: shade-layout-addon
+    // Product Dagger module installs the required shade layout implementation.
+    implementation(project(":addon_dagger"))
+    // CONV_ADD END: shade-layout-addon
 
     // dagger2（bp static_libs；Dagger 根组件在本模块编译）
     implementation(libs.dagger)

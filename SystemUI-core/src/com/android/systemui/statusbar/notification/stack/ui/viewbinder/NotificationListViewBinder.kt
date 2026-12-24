@@ -22,6 +22,12 @@ import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.internal.logging.MetricsLogger
 import com.android.internal.logging.nano.MetricsProto
 import com.android.systemui.animation.Expandable
+// CONV_ADD BEGIN: shade-layout-addon
+import com.android.systemui.addon.shade.ShadeLayoutMode
+import com.android.systemui.addon.shade.ShadeNotificationActionsAddon
+import com.android.systemui.addon.shade.ShadeNotificationActionsRequest
+import com.android.systemui.addon.shade.ShadeNotificationActionsSpec
+// CONV_ADD END: shade-layout-addon
 import com.android.systemui.common.ui.ConfigurationState
 import com.android.systemui.common.ui.view.setImportantForAccessibilityYesNo
 import com.android.systemui.dagger.qualifiers.AndroidUi
@@ -33,6 +39,9 @@ import com.android.systemui.plugins.FalsingManager
 import com.android.systemui.res.R
 import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.shade.ShadeDisplayAware
+// CONV_ADD BEGIN: shade-layout-addon
+import com.android.systemui.shade.shared.model.ShadeMode
+// CONV_ADD END: shade-layout-addon
 import com.android.systemui.shade.domain.interactor.ShadeStatusBarComponentsInteractor
 import com.android.systemui.statusbar.NotificationShelf
 import com.android.systemui.statusbar.notification.Bundles
@@ -72,6 +81,7 @@ import com.android.systemui.util.ui.stopAnimating
 import com.android.systemui.util.ui.value
 import com.android.systemui.utils.coroutines.flow.flatMapLatestConflated
 import com.android.systemui.utils.lifecycle.sysuiLifecycleScope
+import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Provider
 import kotlin.coroutines.CoroutineContext
@@ -82,6 +92,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
@@ -108,6 +120,9 @@ constructor(
     private val bundleOnboardingBinder: Provider<BundleOnboardingViewBinder>,
     private val highlightOnboardingBinder: Provider<HighlightOnboardingViewBinder>,
     private val summarizationOnboardingBinder: Provider<SummarizationOnboardingViewBinder>,
+    // CONV_ADD BEGIN: shade-layout-addon
+    private val shadeNotificationActionsAddon: Optional<ShadeNotificationActionsAddon>,
+    // CONV_ADD END: shade-layout-addon
     @Bundles private val bundleOnboardingMgr: OnboardingAffordanceManager,
     @Highlights private val highlightOnboardingMgr: OnboardingAffordanceManager,
     @Summarization private val summarizationOnboardingMgr: OnboardingAffordanceManager,
@@ -253,16 +268,65 @@ constructor(
                     )
                 }
             }
+            // CONV_MOD BEGIN [addon] shade-layout-addon: hide native footer when addon policy applies
+            //            launch {
+            //                viewModel.shouldShowFooterView.collect { animatedVisibility ->
+            //                    footerView.setVisible(
+            //                        /* visible = */ animatedVisibility.value,
+            //                        /* animate = */ animatedVisibility.isAnimating,
+            //                    ) {
+            //                        animatedVisibility.stopAnimating()
+            //                    }
+            //                }
+            //            }
             launch {
-                viewModel.shouldShowFooterView.collect { animatedVisibility ->
-                    footerView.setVisible(
-                        /* visible = */ animatedVisibility.value,
-                        /* animate = */ animatedVisibility.isAnimating,
-                    ) {
-                        animatedVisibility.stopAnimating()
+                val landscapeFlow =
+                    configuration.getDimensionPixelSize(R.dimen.notification_side_paddings_dual)
+                        .map {
+                            footerView.resources.configuration.orientation ==
+                                android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                        }
+                combine(
+                        viewModel.shouldShowFooterView,
+                        viewModel.shadeModeForFooterAddon,
+                        viewModel.isOnLockscreenForFooterAddon,
+                        landscapeFlow,
+                    ) { animatedVisibility, shadeMode, isOnLockscreen, isLandscape ->
+                        val mode =
+                            when (shadeMode) {
+                                is ShadeMode.Dual -> ShadeLayoutMode.DUAL
+                                is ShadeMode.Split -> ShadeLayoutMode.SPLIT
+                                else -> ShadeLayoutMode.SINGLE
+                            }
+                        val spec =
+                            shadeNotificationActionsAddon
+                                .map { addon ->
+                                    addon.actionsFor(
+                                        ShadeNotificationActionsRequest(
+                                            mode = mode,
+                                            isUnlocked = !isOnLockscreen,
+                                            isLandscape = isLandscape,
+                                            container = footerView,
+                                        )
+                                    )
+                                }
+                                .orElse(ShadeNotificationActionsSpec.DEFAULT)
+                        Pair(animatedVisibility, spec.hideNativeFooter)
                     }
-                }
+                    .collect { (animatedVisibility, hideNativeFooter) ->
+                        if (hideNativeFooter) {
+                            footerView.setVisible(false, false, null)
+                        } else {
+                            footerView.setVisible(
+                                /* visible = */ animatedVisibility.value,
+                                /* animate = */ animatedVisibility.isAnimating,
+                            ) {
+                                animatedVisibility.stopAnimating()
+                            }
+                        }
+                    }
             }
+            // CONV_MOD END
         } else {
             val disposableHandle =
                 FooterViewBinder.bindWhileAttached(

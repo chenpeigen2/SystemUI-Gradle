@@ -416,6 +416,10 @@ dependencies {
     // kairos（packages/SystemUI/utils/kairos，tier① 规则 S；17 bp SystemUI-core static_libs）
     // api（Task 073）：Dagger 模块签名引用 KairosNetwork，application KSP 需传递可见
     api(project(":SystemUI-utils-kairos"))
+    // CONV_ADD BEGIN: shade-layout-addon
+    // Product shade layout extension API; implementation and Dagger wiring stay outside core.
+    implementation(project(":addon_interface"))
+    // CONV_ADD END: shade-layout-addon
 
     // compilelib 变体（非 SystemUI 代码，tier② jar；debug/release 仅 IS_DEBUG 常量不同）
     debugImplementation(files("${rootProject.projectDir}/libs/runtime/jars/compilelib-debug.jar"))

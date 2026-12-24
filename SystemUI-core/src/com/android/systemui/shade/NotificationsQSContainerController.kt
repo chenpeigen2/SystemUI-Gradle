@@ -21,11 +21,20 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import androidx.annotation.VisibleForTesting
 import androidx.constraintlayout.widget.ConstraintSet
+import androidx.constraintlayout.widget.ConstraintSet.BOTTOM
 import androidx.constraintlayout.widget.ConstraintSet.END
 import androidx.constraintlayout.widget.ConstraintSet.PARENT_ID
 import androidx.constraintlayout.widget.ConstraintSet.START
 import androidx.constraintlayout.widget.ConstraintSet.TOP
 import com.android.app.tracing.coroutines.launchTraced as launch
+// CONV_ADD BEGIN: shade-layout-addon
+import com.android.systemui.addon.shade.ShadeDimension
+import com.android.systemui.addon.shade.ShadeLayoutAddon
+import com.android.systemui.addon.shade.ShadeLayoutMode
+import com.android.systemui.addon.shade.ShadeLayoutPolicy
+import com.android.systemui.addon.shade.ShadeLayoutRequest
+import com.android.systemui.addon.shade.ShadeSurface
+// CONV_ADD END: shade-layout-addon
 import com.android.systemui.LauncherProxyService
 import com.android.systemui.LauncherProxyService.LauncherProxyListener
 import com.android.systemui.dagger.SysUISingleton
@@ -49,6 +58,9 @@ import com.android.systemui.util.ViewController
 import com.android.systemui.util.concurrency.DelayableExecutor
 import com.android.systemui.utils.lifecycle.sysuiLifecycleScope
 import dagger.Lazy
+// CONV_ADD BEGIN: shade-layout-addon
+import java.util.Optional
+// CONV_ADD END: shade-layout-addon
 import java.util.function.Consumer
 import javax.inject.Inject
 import kotlin.reflect.KMutableProperty0
@@ -73,6 +85,8 @@ constructor(
     private val shadeModeInteractor: ShadeModeInteractor,
     private val largeScreenHeaderHelperLazy: Lazy<LargeScreenHeaderHelper>,
     @Background private val backgroundScope: CoroutineScope,
+    // CONV_ADD BEGIN: shade-layout-addon
+    private val shadeLayoutAddon: Optional<ShadeLayoutAddon>,
 ) : ViewController<NotificationsQuickSettingsContainer>(view), QSContainerController {
 
     private var splitShadeEnabled = false
@@ -311,6 +325,14 @@ constructor(
         }
     }
 
+    // CONV_ADD BEGIN: shade-layout-addon
+    private fun shadeLayoutPolicyForSplit(surface: ShadeSurface): ShadeLayoutPolicy {
+        return shadeLayoutAddon
+            .map { addon -> addon.layoutFor(ShadeLayoutRequest(surface, ShadeLayoutMode.SPLIT, mView)) }
+            .orElse(ShadeLayoutPolicy.ORIGINAL)
+    }
+    // CONV_ADD END: shade-layout-addon
+
     private fun setQsConstraints(constraintSet: ConstraintSet) {
         val endConstraintId = if (splitShadeEnabled) R.id.qs_edge_guideline else PARENT_ID
         constraintSet.apply {
@@ -318,6 +340,23 @@ constructor(
             setMargin(R.id.qs_frame, START, if (splitShadeEnabled) 0 else panelMarginHorizontal)
             setMargin(R.id.qs_frame, END, if (splitShadeEnabled) 0 else panelMarginHorizontal)
             setMargin(R.id.qs_frame, TOP, topMargin)
+            // CONV_ADD BEGIN: shade-layout-addon
+            if (splitShadeEnabled) {
+                if (
+                    shadeLayoutPolicyForSplit(ShadeSurface.QUICK_SETTINGS).height ==
+                        ShadeDimension.FILL_AVAILABLE
+                ) {
+                    constrainHeight(R.id.qs_frame, ConstraintSet.MATCH_CONSTRAINT)
+                    connect(R.id.qs_frame, BOTTOM, PARENT_ID, BOTTOM)
+                }
+                if (
+                    shadeLayoutPolicyForSplit(ShadeSurface.NOTIFICATIONS).height ==
+                        ShadeDimension.FILL_AVAILABLE
+                ) {
+                    constrainHeight(R.id.notification_stack_scroller, ViewGroup.LayoutParams.MATCH_PARENT)
+                }
+            }
+            // CONV_ADD END: shade-layout-addon
         }
     }
 

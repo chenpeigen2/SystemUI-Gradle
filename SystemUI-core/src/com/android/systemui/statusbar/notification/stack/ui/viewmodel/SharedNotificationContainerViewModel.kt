@@ -98,6 +98,14 @@ import com.android.systemui.log.table.Diffable
 import com.android.systemui.log.table.TableLogBuffer
 import com.android.systemui.log.table.TableRowLogger
 import com.android.systemui.log.table.logDiffsForTable
+// CONV_ADD BEGIN: shade-layout-addon
+import com.android.systemui.addon.shade.ShadeHorizontalPosition
+import com.android.systemui.addon.shade.ShadeLayoutAddon
+import com.android.systemui.addon.shade.ShadeLayoutMode
+import com.android.systemui.addon.shade.ShadeLayoutPolicy
+import com.android.systemui.addon.shade.ShadeLayoutRequest
+import com.android.systemui.addon.shade.ShadeSurface
+// CONV_ADD END: shade-layout-addon
 import com.android.systemui.media.controls.domain.pipeline.MediaDataManager
 import com.android.systemui.media.controls.shared.model.MediaData
 import com.android.systemui.notifications.ui.NotificationPlaceholderStateStorage
@@ -134,6 +142,9 @@ import com.android.systemui.utils.coroutines.flow.flatMapLatestConflated
 import com.android.systemui.utils.coroutines.flow.transformLatestConflated
 import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
 import dagger.Lazy
+// CONV_ADD BEGIN: shade-layout-addon
+import java.util.Optional
+// CONV_ADD END: shade-layout-addon
 import javax.inject.Inject
 import kotlin.math.round
 import kotlinx.coroutines.CoroutineDispatcher
@@ -171,6 +182,9 @@ class SharedNotificationContainerViewModel
 @Inject
 constructor(
     private val interactor: SharedNotificationContainerInteractor,
+    // CONV_ADD BEGIN: shade-layout-addon
+    private val shadeLayoutAddon: Optional<ShadeLayoutAddon>,
+    // CONV_ADD END: shade-layout-addon
     dumpManager: DumpManager,
     @Application applicationScope: CoroutineScope,
     @Background private val backgroundDispatcher: CoroutineDispatcher,
@@ -313,20 +327,54 @@ constructor(
                                 Int.MAX_VALUE
                             }
 
+                        // CONV_MOD BEGIN [addon] shade-layout-addon: honor notification stack horizontal policy
+                        //                        val horizontalPosition =
+                        //                            when (horizontalAlignment) {
+                        //                                Alignment.Start -> HorizontalPosition.EdgeToMiddle(maxWidth)
+                        //                                Alignment.End -> HorizontalPosition.MiddleToEdge(maxWidth)
+                        //                                else -> HorizontalPosition.EdgeToEdge
+                        //                            }
+                        val shadePolicy =
+                            if (shadeMode is Dual) {
+                                shadeLayoutAddon
+                                    .map { addon ->
+                                        addon.layoutFor(
+                                            ShadeLayoutRequest(
+                                                surface = ShadeSurface.NOTIFICATIONS,
+                                                mode = ShadeLayoutMode.DUAL,
+                                                container = context,
+                                                availableWidthPx = context.resources.displayMetrics.widthPixels,
+                                                isFullWidthMode = shadeModeInteractor.isFullWidthShade,
+                                            )
+                                        )
+                                    }
+                                    .orElse(ShadeLayoutPolicy.ORIGINAL)
+                            } else {
+                                ShadeLayoutPolicy.ORIGINAL
+                            }
+                        val centeredMarginHorizontal = getDimensionPixelSize(R.dimen.overlay_panel_margin_horizontal)
+                        val isCenteredByAddon =
+                            shadePolicy.horizontalPosition ==
+                                ShadeHorizontalPosition.CENTER_AVAILABLE
                         val horizontalPosition =
-                            when (horizontalAlignment) {
-                                Alignment.Start -> HorizontalPosition.EdgeToMiddle(maxWidth)
-                                Alignment.End -> HorizontalPosition.MiddleToEdge(maxWidth)
-                                else -> HorizontalPosition.EdgeToEdge
+                            if (isCenteredByAddon) {
+                                HorizontalPosition.Centered(maxWidth)
+                            } else {
+                                when (horizontalAlignment) {
+                                    Alignment.Start -> HorizontalPosition.EdgeToMiddle(maxWidth)
+                                    Alignment.End -> HorizontalPosition.MiddleToEdge(maxWidth)
+                                    else -> HorizontalPosition.EdgeToEdge
+                                }
                             }
 
                         ConfigurationBasedDimensions(
                             horizontalPosition = horizontalPosition,
-                            marginStart = marginStart,
+                            marginStart = if (isCenteredByAddon) centeredMarginHorizontal else marginStart,
                             // y position of the NSSL in the window needs to be 0 under scene
                             // container
                             marginTop = 0,
-                            marginEnd = marginEnd,
+                            marginEnd = if (isCenteredByAddon) centeredMarginHorizontal else marginEnd,
+                        // CONV_MOD END
                             marginBottom =
                                 if (shadeMode is Dual) {
                                     getDimensionPixelSize(R.dimen.notification_side_paddings_dual)
@@ -1255,6 +1303,11 @@ constructor(
     sealed interface HorizontalPosition {
         /** The container is using the full width of the screen (minus any margins). */
         data object EdgeToEdge : HorizontalPosition
+
+        // CONV_ADD BEGIN: shade-layout-addon
+        /** The container is horizontally centered within its parent up to [maxWidth]. */
+        data class Centered(val maxWidth: Int = Int.MAX_VALUE) : HorizontalPosition
+        // CONV_ADD END: shade-layout-addon
 
         /**
          * The container is laid out from the start edge to the middle of the screen width, or to

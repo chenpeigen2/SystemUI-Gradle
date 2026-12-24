@@ -257,6 +257,15 @@ constructor(
             .flowOn(bgDispatcher)
     }
 
+    // CONV_ADD BEGIN: shade-layout-addon
+    /** Read-only shade mode flow used by the footer addon policy. */
+    val shadeModeForFooterAddon: Flow<ShadeMode> = shadeModeInteractor.shadeModeFlow
+
+    /** Read-only lockscreen visibility flow used by the footer addon policy. */
+    val isOnLockscreenForFooterAddon: Flow<Boolean> =
+        notificationStackInteractor.isShowingOnLockscreen
+    // CONV_ADD END: shade-layout-addon
+
     // This flow replaces shouldHideFooterView+shouldIncludeFooterView in flexiglass.
     val shouldShowFooterView: Flow<AnimatedValue<Boolean>> by lazy {
         if (SceneContainerFlag.isUnexpectedlyInLegacyMode()) {

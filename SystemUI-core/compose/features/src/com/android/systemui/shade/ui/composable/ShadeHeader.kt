@@ -554,6 +554,9 @@ fun ContentScope.OverlayShadeHeader(
     quickSettingsHighlight: ChipHighlightModel,
     showClock: Boolean,
     modifier: Modifier = Modifier,
+    // CONV_ADD BEGIN: shade-layout-addon
+    leadingEndContent: @Composable () -> Unit = {},
+    // CONV_ADD END: shade-layout-addon
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val minPadding = ShadeHeader.Dimensions.MinHorizontalPadding
@@ -620,6 +623,9 @@ fun ContentScope.OverlayShadeHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.layoutId(ShadeHeader.LayoutId.EndContent),
             ) {
+                // CONV_ADD BEGIN: shade-layout-addon
+                leadingEndContent()
+                // CONV_ADD END: shade-layout-addon
                 ShadeHighlightChip(
                     backgroundColor = quickSettingsHighlight.backgroundColor,
                     hoverBackgroundColor = quickSettingsHighlight.hoverBackgroundColor,

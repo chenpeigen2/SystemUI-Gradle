@@ -169,7 +169,7 @@ class NotificationGroupStyleOverlayHost(
         val overlay = collapsedOverlay ?: return
         val w = container.width
         if (w <= 0) return
-        val targetH = overlay.measuredHeight.coerceAtLeast(dpToPx(76)).coerceAtMost(container.height.coerceAtLeast(dpToPx(76)))
+        val targetH = dpToPx(76)
         overlay.measure(
             View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(targetH, View.MeasureSpec.EXACTLY),
@@ -392,11 +392,12 @@ class NotificationGroupStyleOverlayHost(
                     )
             }
 
-        val iconBoxSize = dpToPx(46)
+        val iconBoxSize = dpToPx(48)
         val iconFrame =
             FrameLayout(ctx).apply {
                 clipChildren = false
                 clipToPadding = false
+                setPaddingRelative(0, dpToPx(2), dpToPx(2), 0)
                 layoutParams =
                     LinearLayout.LayoutParams(iconBoxSize, iconBoxSize).apply {
                         marginEnd = dpToPx(12)

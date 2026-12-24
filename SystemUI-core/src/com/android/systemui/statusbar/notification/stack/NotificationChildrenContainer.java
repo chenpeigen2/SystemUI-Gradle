@@ -776,6 +776,13 @@ public class NotificationChildrenContainer extends ViewGroup
         if (showingAsLowPriority()) {
             return getHeaderHeight();
         }
+        // CONV_ADD BEGIN: notif-group-style-ext
+        if (!mChildrenExpanded && !mIsUserSwipingToExpandRow && mAttachedChildren.size() > 1
+                && mGroupStyleHost.getStyleEx().headerStyle().getUseCollapsedCardOverlay()) {
+            return mGroupStyleHost.resolveCollapsedHeightPx(
+                    getHeaderHeight(), false, mAttachedChildren.size());
+        }
+        // CONV_ADD END
         int intrinsicHeight = getCollapsedHeaderMargin() + mCurrentHeaderTranslation;
         int visibleChildren = 0;
         int childCount = mAttachedChildren.size();

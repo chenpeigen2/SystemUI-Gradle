@@ -34,7 +34,13 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.format.DateUtils
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.NotificationHeaderView
@@ -48,9 +54,11 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.android.systemui.statusbar.notification.SourceType
 import com.android.systemui.statusbar.notification.row.ExpandableNotificationRow
+import org.aosp.sysui.ext.features.notification.NotificationCardStyle
 import org.aosp.sysui.ext.features.notification.NotificationGroupSpacing
 import org.aosp.sysui.ext.features.notification.NotificationGroupStyleEx
 import org.aosp.sysui.ext.features.notification.OplusSpringCurve
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -77,9 +85,14 @@ class NotificationGroupStyleOverlayHost(
     private var collapsedIconView: ImageView? = null
     private var collapsedCountPill: FrameLayout? = null
     private var collapsedCountText: TextView? = null
+    private var collapsedLine1Avatar: ImageView? = null
     private var collapsedLine1View: TextView? = null
     private var collapsedTimeView: TextView? = null
+    private var collapsedLine2Row: LinearLayout? = null
+    private var collapsedLine2Avatar: ImageView? = null
     private var collapsedLine2View: TextView? = null
+    private var collapsedLine3Row: LinearLayout? = null
+    private var collapsedLine3Avatar: ImageView? = null
     private var collapsedLine3View: TextView? = null
 
     private var lastChildCount: Int = 0
@@ -100,6 +113,7 @@ class NotificationGroupStyleOverlayHost(
 
     private var cachedPackageName: String? = null
     private var cachedAppIcon: Drawable? = null
+    private val avatarDrawableCache = LinkedHashMap<String, Drawable?>(16, 0.75f, true)
 
     private val semiboldTypeface: Typeface by lazy {
         Typeface.create("sans-serif-semibold", Typeface.NORMAL)
@@ -531,6 +545,8 @@ class NotificationGroupStyleOverlayHost(
                     surfaceColor = resolveCardSurfaceColor(groupHeader, opaqueForMorph = true),
                     cornerRadiusPx = cornerRadiusPx,
                     visibleHeightPx = visibleHeight,
+                    cardStyle = styleEx.cardStyle(),
+                    isDarkSurface = groupHeader == null || isDarkSurface(groupHeader),
                 )
 
                 // Smoothly glide overlay from y=0 (collapsed) -> expandedHeaderHeight (aligned with
@@ -676,14 +692,138 @@ class NotificationGroupStyleOverlayHost(
         return if (r > 1f) r else dpToPx(DEFAULT_CARD_CORNER_RADIUS_DP).toFloat()
     }
 
-    private fun formatChildPreview(row: ExpandableNotificationRow?): String {
-        val sl = row?.singleLineView ?: return ""
-        val title = sl.titleView?.text?.toString()?.trim().orEmpty()
-        val body = sl.textView?.text?.toString()?.trim().orEmpty()
-        return when {
-            title.isNotEmpty() && body.isNotEmpty() -> "$title  $body"
-            title.isNotEmpty() -> title
-            else -> body
+    private fun extractChildTitleAndBody(row: ExpandableNotificationRow?): Pair<String, String> {
+        if (row == null) return "" to ""
+        val sl = row.singleLineView
+        var title = sl?.titleView?.text?.toString()?.trim().orEmpty()
+        var body = sl?.textView?.text?.toString()?.trim().orEmpty()
+        if (title.isEmpty() && body.isEmpty()) {
+            val notif = row.entryAdapter?.sbn?.notification
+            val extras = notif?.extras ?: Bundle.EMPTY
+            title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+            body = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+            if (body.isEmpty()) {
+                val messages =
+                    Notification.MessagingStyle.Message.getMessagesFromBundleArray(
+                        extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+                    )
+                val latest = messages.lastOrNull()
+                if (latest != null) {
+                    val sender = latest.senderPerson?.name?.toString()?.trim().orEmpty()
+                    val msg = latest.text?.toString()?.trim().orEmpty()
+                    if (title.isEmpty()) {
+                        title = sender
+                        body = msg
+                    } else {
+                        body = if (sender.isNotEmpty() && sender != title) "$sender: $msg" else msg
+                    }
+                }
+            }
+        }
+        return title to body
+    }
+
+    private fun formatChildPreviewSpannable(
+        row: ExpandableNotificationRow?,
+        primaryColor: Int,
+        secondaryColor: Int,
+    ): CharSequence {
+        val (title, body) = extractChildTitleAndBody(row)
+        if (title.isEmpty() && body.isEmpty()) return ""
+        val ssb = SpannableStringBuilder()
+        if (title.isNotEmpty()) {
+            val start = ssb.length
+            ssb.append(title)
+            val end = ssb.length
+            ssb.setSpan(StyleSpan(Typeface.BOLD), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            ssb.setSpan(
+                ForegroundColorSpan(primaryColor),
+                start,
+                end,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
+        if (body.isNotEmpty()) {
+            if (ssb.isNotEmpty()) {
+                ssb.append("  ")
+            }
+            val start = ssb.length
+            ssb.append(body)
+            val end = ssb.length
+            ssb.setSpan(
+                ForegroundColorSpan(secondaryColor),
+                start,
+                end,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
+        return ssb
+    }
+
+    private fun extractChildAvatarDrawable(row: ExpandableNotificationRow?): Drawable? {
+        val sbn = row?.entryAdapter?.sbn ?: return null
+        val notif = sbn.notification ?: return null
+        val extras = notif.extras ?: Bundle.EMPTY
+
+        // Prefer MessagingStyle latest sender Person avatar, then notification largeIcon.
+        val messages =
+            Notification.MessagingStyle.Message.getMessagesFromBundleArray(
+                extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+            )
+        val icon = messages.lastOrNull()?.senderPerson?.icon ?: notif.getLargeIcon() ?: return null
+        val cacheKey = "${sbn.key}:${sbn.postTime}:${icon.hashCode()}"
+        if (avatarDrawableCache.containsKey(cacheKey)) {
+            return avatarDrawableCache[cacheKey]
+        }
+        val loaded =
+            try {
+                icon.loadDrawable(container.context)
+            } catch (_: Throwable) {
+                null
+            }
+        if (avatarDrawableCache.size >= 16) {
+            val eldest = avatarDrawableCache.keys.firstOrNull()
+            if (eldest != null) {
+                avatarDrawableCache.remove(eldest)
+            }
+        }
+        avatarDrawableCache[cacheKey] = loaded
+        return loaded
+    }
+
+    private fun resolveGroupTimestamp(
+        groupHeader: NotificationHeaderView,
+        children: List<ExpandableNotificationRow>,
+    ): CharSequence {
+        val headerTime = groupHeader.findViewById<TextView>(com.android.internal.R.id.time)?.text
+        if (!headerTime.isNullOrBlank()) return headerTime
+
+        val firstChild = children.firstOrNull()
+        val childTime = firstChild?.findViewById<TextView>(com.android.internal.R.id.time)?.text
+        if (!childTime.isNullOrBlank()) return childTime
+
+        val sbn = firstChild?.entryAdapter?.sbn ?: containingNotification?.entryAdapter?.sbn
+        val ts =
+            when {
+                sbn == null -> 0L
+                sbn.notification.`when` > 0L -> sbn.notification.`when`
+                else -> sbn.postTime
+            }
+        if (ts <= 0L) return ""
+        val now = System.currentTimeMillis()
+        if (now - ts in -60_000L..59_999L) {
+            return if (Locale.getDefault().language == "zh") "刚刚" else "now"
+        }
+        return try {
+            DateUtils.getRelativeTimeSpanString(
+                    ts,
+                    now,
+                    DateUtils.MINUTE_IN_MILLIS,
+                    DateUtils.FORMAT_ABBREV_RELATIVE,
+                )
+                .toString()
+        } catch (_: Throwable) {
+            ""
         }
     }
 
@@ -737,6 +877,7 @@ class NotificationGroupStyleOverlayHost(
         count: Int,
     ) {
         val isDark = isDarkSurface(groupHeader)
+        val cardStyle = styleEx.cardStyle()
         val (iconDrawable, isFullAppIcon) = resolveAppIconForCollapsedCard(groupHeader, children)
         val accentSeed = resolveAccentSeedColor(groupHeader, children, isDark)
 
@@ -749,7 +890,7 @@ class NotificationGroupStyleOverlayHost(
             val lp = iconView.layoutParams as? FrameLayout.LayoutParams
             if (isFullAppIcon) {
                 iconView.imageTintList = null
-                val fullSize = dpToPx(APP_ICON_SIZE_DP)
+                val fullSize = dpToPx(cardStyle.appIconSizeDp)
                 if (lp != null && (lp.width != fullSize || lp.height != fullSize)) {
                     lp.width = fullSize
                     lp.height = fullSize
@@ -768,58 +909,88 @@ class NotificationGroupStyleOverlayHost(
             }
         }
 
-        collapsedCountText?.text = if (count > 99) "99+" else count.toString()
-
-        val line1 =
-            formatChildPreview(children.getOrNull(0)).ifEmpty {
-                extractGroupTitle(groupHeader).toString()
+        val countLabel = if (count > 99) "99+" else count.toString()
+        collapsedCountText?.let { tv ->
+            tv.text = countLabel
+            val horizPad = if (countLabel.length > 1) dpToPx(5) else 0
+            if (tv.paddingStart != horizPad) {
+                tv.setPaddingRelative(horizPad, 0, horizPad, 0)
             }
-        val line2 = formatChildPreview(children.getOrNull(1))
-        val line3 = if (count >= 3) formatChildPreview(children.getOrNull(2)) else ""
-        val timeText =
-            groupHeader.findViewById<TextView>(com.android.internal.R.id.time)?.text ?: ""
-
-        collapsedLine1View?.text = line1
-        collapsedTimeView?.text = timeText
-        collapsedTimeView?.visibility = if (timeText.isNotEmpty()) View.VISIBLE else View.GONE
-
-        collapsedLine2View?.text = line2
-        collapsedLine2View?.visibility = if (line2.isNotEmpty()) View.VISIBLE else View.GONE
-
-        collapsedLine3View?.text = line3
-        collapsedLine3View?.visibility = if (line3.isNotEmpty()) View.VISIBLE else View.GONE
+        }
 
         val primaryColor = if (isDark) Color.WHITE else Color.rgb(24, 26, 32)
         val secondaryColor =
-            if (isDark) Color.argb(205, 232, 234, 242) else Color.rgb(66, 70, 82)
+            if (isDark) Color.argb(222, 240, 242, 248) else Color.rgb(72, 76, 88)
         val timeColor =
-            if (isDark) Color.argb(150, 232, 234, 242) else Color.rgb(108, 112, 124)
+            if (isDark) Color.argb(170, 232, 234, 242) else Color.rgb(112, 116, 128)
 
-        val pillBgColor = computeColorOsPillColor(accentSeed, isDark)
-        val pillTextColor =
-            if (isDark) Color.argb(230, 255, 255, 255) else Color.argb(190, 0, 0, 0)
+        val child0 = children.getOrNull(0)
+        val child1 = children.getOrNull(1)
+        val child2 = if (count >= 3) children.getOrNull(2) else null
 
+        val line1 =
+            formatChildPreviewSpannable(child0, primaryColor, secondaryColor).ifEmpty {
+                extractGroupTitle(groupHeader)
+            }
+        val line2 = formatChildPreviewSpannable(child1, primaryColor, secondaryColor)
+        val line3 = formatChildPreviewSpannable(child2, primaryColor, secondaryColor)
+        val timeText = resolveGroupTimestamp(groupHeader, children)
+
+        collapsedLine1View?.text = line1
         collapsedLine1View?.setTextColor(primaryColor)
-        collapsedLine2View?.setTextColor(secondaryColor)
-        collapsedLine3View?.setTextColor(secondaryColor)
+        bindLineAvatar(collapsedLine1Avatar, extractChildAvatarDrawable(child0))
+
+        collapsedTimeView?.text = timeText
+        collapsedTimeView?.visibility = if (timeText.isNotEmpty()) View.VISIBLE else View.GONE
         collapsedTimeView?.setTextColor(timeColor)
-        (collapsedCountPill?.background as? GradientDrawable)?.setColor(pillBgColor)
-        collapsedCountText?.setTextColor(pillTextColor)
+
+        collapsedLine2View?.text = line2
+        collapsedLine2View?.setTextColor(primaryColor)
+        collapsedLine2Row?.visibility = if (line2.isNotEmpty()) View.VISIBLE else View.GONE
+        bindLineAvatar(collapsedLine2Avatar, if (line2.isNotEmpty()) extractChildAvatarDrawable(child1) else null)
+
+        collapsedLine3View?.text = line3
+        collapsedLine3View?.setTextColor(primaryColor)
+        collapsedLine3Row?.visibility = if (line3.isNotEmpty()) View.VISIBLE else View.GONE
+        bindLineAvatar(collapsedLine3Avatar, if (line3.isNotEmpty()) extractChildAvatarDrawable(child2) else null)
+
+        // ColorOS count badge is always a crisp bright pearl-white circle/pill with dark charcoal text.
+        (collapsedCountPill?.background as? GradientDrawable)?.setColor(
+            Color.argb(246, 255, 255, 255)
+        )
+        collapsedCountText?.setTextColor(Color.argb(235, 24, 26, 30))
     }
 
-    private fun computeColorOsPillColor(seedColor: Int, isDark: Boolean): Int {
-        val hsv = FloatArray(3)
-        Color.colorToHSV(seedColor, hsv)
-        return if (isDark) {
-            hsv[1] = (hsv[1] * 0.45f).coerceIn(0.08f, 0.45f)
-            hsv[2] = 0.28f
-            Color.HSVToColor(242, hsv)
+    private fun bindLineAvatar(avatarView: ImageView?, drawable: Drawable?) {
+        if (avatarView == null) return
+        if (drawable != null) {
+            avatarView.setImageDrawable(drawable)
+            if (avatarView.visibility != View.VISIBLE) {
+                avatarView.visibility = View.VISIBLE
+            }
         } else {
-            hsv[1] = (hsv[1] * 0.20f).coerceIn(0.04f, 0.18f)
-            hsv[2] = 0.96f
-            Color.HSVToColor(248, hsv)
+            if (avatarView.visibility != View.GONE) {
+                avatarView.visibility = View.GONE
+            }
         }
     }
+
+    private fun createLineAvatarView(ctx: Context, sizePx: Int): ImageView =
+        ImageView(ctx).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            outlineProvider =
+                object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: Outline) {
+                        outline.setOval(0, 0, view.width, view.height)
+                    }
+                }
+            clipToOutline = true
+            visibility = View.GONE
+            layoutParams =
+                LinearLayout.LayoutParams(sizePx, sizePx).apply {
+                    marginEnd = dpToPx(6)
+                }
+        }
 
     private fun ensureCollapsedOverlay(spacing: NotificationGroupSpacing): CollapsedGroupCardView {
         collapsedOverlay?.let { existing ->
@@ -830,14 +1001,15 @@ class NotificationGroupStyleOverlayHost(
         }
 
         val ctx = container.context
+        val cardStyle = styleEx.cardStyle()
         val row =
             CollapsedGroupCardView(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPaddingRelative(
-                    dpToPx(ICON_CIRCLE_START_DP),
+                    dpToPx(cardStyle.horizontalPaddingStartDp),
                     dpToPx(spacing.collapsedTopPaddingDp),
-                    dpToPx(CONTENT_MARGIN_END_DP),
+                    dpToPx(cardStyle.horizontalPaddingEndDp),
                     dpToPx(spacing.collapsedBottomPaddingDp),
                 )
                 clipChildren = false
@@ -850,19 +1022,19 @@ class NotificationGroupStyleOverlayHost(
                     )
             }
 
-        val iconBoxSize = dpToPx(ICON_CONTAINER_SIZE_DP)
+        val iconBgSize = dpToPx(cardStyle.appIconSizeDp)
+        val iconBoxSize = iconBgSize + dpToPx(8)
         val iconFrame =
             FrameLayout(ctx).apply {
                 clipChildren = false
                 clipToPadding = false
                 layoutParams =
                     LinearLayout.LayoutParams(iconBoxSize, iconBoxSize).apply {
-                        marginEnd = dpToPx(8)
+                        marginEnd = dpToPx(10)
                     }
             }
 
-        val iconBgSize = dpToPx(APP_ICON_SIZE_DP)
-        val iconCornerPx = dpToPx(APP_ICON_CORNER_RADIUS_DP).toFloat()
+        val iconCornerPx = dpToPx(cardStyle.appIconCornerRadiusDp).toFloat()
         val iconBg =
             FrameLayout(ctx).apply {
                 background =
@@ -879,7 +1051,10 @@ class NotificationGroupStyleOverlayHost(
                     }
                 clipToOutline = true
                 layoutParams =
-                    FrameLayout.LayoutParams(iconBgSize, iconBgSize, Gravity.CENTER)
+                    FrameLayout.LayoutParams(iconBgSize, iconBgSize, Gravity.START or Gravity.BOTTOM)
+                        .apply {
+                            bottomMargin = dpToPx(2)
+                        }
             }
 
         val icon =
@@ -896,14 +1071,14 @@ class NotificationGroupStyleOverlayHost(
         iconBg.addView(icon)
         iconFrame.addView(iconBg)
 
-        val pillHeightPx = dpToPx(spacing.countPillHeightDp + 2)
+        val pillHeightPx = dpToPx(cardStyle.countBadgeHeightDp)
         val countPill =
             FrameLayout(ctx).apply {
                 background =
                     GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
-                        cornerRadius = dpToPx(10).toFloat()
-                        setColor(Color.argb(248, 240, 243, 250))
+                        cornerRadius = pillHeightPx / 2f
+                        setColor(Color.argb(246, 255, 255, 255))
                     }
                 elevation = dpToPx(3).toFloat()
                 layoutParams =
@@ -921,8 +1096,7 @@ class NotificationGroupStyleOverlayHost(
                 gravity = Gravity.CENTER
                 includeFontPadding = false
                 minWidth = pillHeightPx
-                setPaddingRelative(dpToPx(3), 0, dpToPx(3), 0)
-                setTextColor(Color.argb(190, 0, 0, 0))
+                setTextColor(Color.argb(235, 24, 26, 30))
                 layoutParams =
                     FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -941,6 +1115,9 @@ class NotificationGroupStyleOverlayHost(
                     LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
 
+        val avatarSizePx = dpToPx(cardStyle.lineAvatarSizeDp)
+        val lineGapPx = dpToPx(cardStyle.lineGapDp)
+
         val topRow =
             LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -952,10 +1129,10 @@ class NotificationGroupStyleOverlayHost(
                     )
             }
 
+        val line1Avatar = createLineAvatarView(ctx, avatarSizePx)
         val line1View =
             TextView(ctx).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f)
-                typeface = semiboldTypeface
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 includeFontPadding = false
@@ -967,7 +1144,7 @@ class NotificationGroupStyleOverlayHost(
 
         val timeView =
             TextView(ctx).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
                 maxLines = 1
                 includeFontPadding = false
                 layoutParams =
@@ -977,38 +1154,58 @@ class NotificationGroupStyleOverlayHost(
                     )
             }
 
+        topRow.addView(line1Avatar)
         topRow.addView(line1View)
         topRow.addView(timeView)
         textColumn.addView(topRow)
 
-        val lineGapPx = dpToPx(spacing.childPaddingDp)
+        val line2Row =
+            LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams =
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = lineGapPx }
+            }
+        val line2Avatar = createLineAvatarView(ctx, avatarSizePx)
         val line2View =
             TextView(ctx).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 includeFontPadding = false
+                layoutParams =
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+        line2Row.addView(line2Avatar)
+        line2Row.addView(line2View)
+        textColumn.addView(line2Row)
+
+        val line3Row =
+            LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
                 layoutParams =
                     LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                     ).apply { topMargin = lineGapPx }
             }
-        textColumn.addView(line2View)
-
+        val line3Avatar = createLineAvatarView(ctx, avatarSizePx)
         val line3View =
             TextView(ctx).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 includeFontPadding = false
                 layoutParams =
-                    LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                    ).apply { topMargin = lineGapPx }
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
-        textColumn.addView(line3View)
+        line3Row.addView(line3Avatar)
+        line3Row.addView(line3View)
+        textColumn.addView(line3Row)
 
         row.addView(textColumn)
 
@@ -1018,9 +1215,14 @@ class NotificationGroupStyleOverlayHost(
         collapsedIconView = icon
         collapsedCountPill = countPill
         collapsedCountText = countText
+        collapsedLine1Avatar = line1Avatar
         collapsedLine1View = line1View
         collapsedTimeView = timeView
+        collapsedLine2Row = line2Row
+        collapsedLine2Avatar = line2Avatar
         collapsedLine2View = line2View
+        collapsedLine3Row = line3Row
+        collapsedLine3Avatar = line3Avatar
         collapsedLine3View = line3View
         return row
     }
@@ -1162,9 +1364,14 @@ class NotificationGroupStyleOverlayHost(
         collapsedIconView = null
         collapsedCountPill = null
         collapsedCountText = null
+        collapsedLine1Avatar = null
         collapsedLine1View = null
         collapsedTimeView = null
+        collapsedLine2Row = null
+        collapsedLine2Avatar = null
         collapsedLine2View = null
+        collapsedLine3Row = null
+        collapsedLine3Avatar = null
         collapsedLine3View = null
     }
 
@@ -1214,12 +1421,15 @@ class NotificationGroupStyleOverlayHost(
         private var surfaceColor: Int = Color.TRANSPARENT
         private var cornerRadiusPx: Float = 0f
         private var visibleHeightPx: Int = 0
+        private var darkSurface: Boolean = true
+        private val surfaceHost = NotificationCardSurfaceHost(context)
         private val surfaceDrawable =
             GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
             }
 
         init {
+            setWillNotDraw(false)
             outlineProvider =
                 object : ViewOutlineProvider() {
                     override fun getOutline(view: View, outline: Outline) {
@@ -1238,24 +1448,35 @@ class NotificationGroupStyleOverlayHost(
             surfaceColor: Int,
             cornerRadiusPx: Float,
             visibleHeightPx: Int,
+            cardStyle: NotificationCardStyle = NotificationCardStyle.ORIGINAL,
+            isDarkSurface: Boolean = true,
         ) {
+            surfaceHost.cardStyle = cardStyle
             val changed =
                 this.drawOwnSurface != drawOwnSurface ||
                     this.surfaceColor != surfaceColor ||
                     this.cornerRadiusPx != cornerRadiusPx ||
-                    this.visibleHeightPx != visibleHeightPx
+                    this.visibleHeightPx != visibleHeightPx ||
+                    this.darkSurface != isDarkSurface
             if (!changed) return
 
             this.drawOwnSurface = drawOwnSurface
             this.surfaceColor = surfaceColor
             this.cornerRadiusPx = cornerRadiusPx
             this.visibleHeightPx = visibleHeightPx
+            this.darkSurface = isDarkSurface
 
             if (drawOwnSurface) {
-                surfaceDrawable.setColor(surfaceColor)
-                surfaceDrawable.cornerRadius = cornerRadiusPx
-                if (background !== surfaceDrawable) {
-                    background = surfaceDrawable
+                if (surfaceHost.isGlassSurfaceEnabled()) {
+                    if (background != null) {
+                        background = null
+                    }
+                } else {
+                    surfaceDrawable.setColor(surfaceColor)
+                    surfaceDrawable.cornerRadius = cornerRadiusPx
+                    if (background !== surfaceDrawable) {
+                        background = surfaceDrawable
+                    }
                 }
                 if (!clipToOutline) {
                     clipToOutline = true
@@ -1270,6 +1491,22 @@ class NotificationGroupStyleOverlayHost(
                 }
             }
             invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            if (drawOwnSurface && surfaceHost.isGlassSurfaceEnabled()) {
+                val h =
+                    if (visibleHeightPx > 0) visibleHeightPx.coerceAtMost(height) else height
+                surfaceHost.drawUniformGlassCard(
+                    canvas = canvas,
+                    width = width,
+                    height = h,
+                    cornerRadiusPx = cornerRadiusPx,
+                    isDarkSurface = darkSurface,
+                    opaqueForMorph = true,
+                )
+            }
+            super.onDraw(canvas)
         }
     }
 
@@ -1348,16 +1585,11 @@ class NotificationGroupStyleOverlayHost(
     }
 
     companion object {
-        private const val ICON_CIRCLE_START_DP = 10
-        private const val ICON_CONTAINER_SIZE_DP = 40
-        private const val APP_ICON_SIZE_DP = 32
-        private const val APP_ICON_CORNER_RADIUS_DP = 8
-        private const val SMALL_ICON_INNER_SIZE_DP = 18
-        private const val CONTENT_MARGIN_END_DP = 14
-        private const val COLLAPSED_TWO_LINE_HEIGHT_DP = 76
-        private const val COLLAPSED_THREE_LINE_HEIGHT_DP = 94
+        private const val SMALL_ICON_INNER_SIZE_DP = 20
+        private const val COLLAPSED_TWO_LINE_HEIGHT_DP = 78
+        private const val COLLAPSED_THREE_LINE_HEIGHT_DP = 102
         private const val DEFAULT_EXPANDED_HEADER_HEIGHT_DP = 44
-        private const val DEFAULT_CARD_CORNER_RADIUS_DP = 16
+        private const val DEFAULT_CARD_CORNER_RADIUS_DP = 24
         private const val DEFAULT_HEADER_COLLAPSED_OFFSET_DP = 24
         private const val DEFAULT_MAX_HEADER_BLUR_PX = 30f
         private const val STACK_SCALE_STEP = 0.05f

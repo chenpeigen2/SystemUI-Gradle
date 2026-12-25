@@ -275,6 +275,11 @@ public class NotificationStackScrollLayout
      * The algorithm which calculates the properties for our children
      */
     private final StackScrollAlgorithm mStackScrollAlgorithm;
+    // CONV_ADD BEGIN: notif-group-style-ext
+    private org.aosp.sysui.ext.features.notification.NotificationGroupStyleEx
+            mNotificationGroupStyleEx =
+                    org.aosp.sysui.ext.features.notification.NotificationGroupStyleEx.EMPTY;
+    // CONV_ADD END
     private final AmbientState mAmbientState;
     private final ScrollViewFields mScrollViewFields = new ScrollViewFields();
 
@@ -1019,6 +1024,9 @@ public class NotificationStackScrollLayout
         mMinInteractionHeight = res.getDimensionPixelSize(
                 R.dimen.notification_min_interaction_height);
         mCornerRadius = res.getDimensionPixelSize(R.dimen.notification_corner_radius);
+        // CONV_ADD BEGIN: notif-group-style-ext
+        applyCardStyleDimens(res);
+        // CONV_ADD END
         mHeadsUpInset = mStatusBarHeight + res.getDimensionPixelSize(
                 R.dimen.heads_up_status_bar_padding);
         mQsScrollBoundaryPosition = SystemBarUtils.getQuickQsOffsetHeight(mContext);
@@ -1055,6 +1063,35 @@ public class NotificationStackScrollLayout
                     PorterDuff.Mode.MULTIPLY);
         }
     }
+
+    // CONV_ADD BEGIN: notif-group-style-ext
+    public void setNotificationGroupStyleEx(
+            org.aosp.sysui.ext.features.notification.NotificationGroupStyleEx styleEx) {
+        mNotificationGroupStyleEx = styleEx != null
+                ? styleEx
+                : org.aosp.sysui.ext.features.notification.NotificationGroupStyleEx.EMPTY;
+        if (mStackScrollAlgorithm != null) {
+            mStackScrollAlgorithm.setNotificationGroupStyleEx(mNotificationGroupStyleEx);
+        }
+        applyCardStyleDimens(getResources());
+        requestLayout();
+    }
+
+    private void applyCardStyleDimens(Resources res) {
+        org.aosp.sysui.ext.features.notification.NotificationCardStyle cardStyle =
+                mNotificationGroupStyleEx.cardStyle();
+        if (cardStyle.getEnabled()) {
+            mPaddingBetweenElements = Math.max(1, (int) android.util.TypedValue.applyDimension(
+                    android.util.TypedValue.COMPLEX_UNIT_DIP,
+                    cardStyle.getCardGapDp(),
+                    res.getDisplayMetrics()));
+            mCornerRadius = (int) android.util.TypedValue.applyDimension(
+                    android.util.TypedValue.COMPLEX_UNIT_DIP,
+                    cardStyle.getCardCornerRadiusDp(),
+                    res.getDisplayMetrics());
+        }
+    }
+    // CONV_ADD END
 
     void updateSidePadding(int viewWidth) {
         if (SceneContainerFlag.isEnabled()) {

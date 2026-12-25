@@ -220,6 +220,11 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
     private NotificationChildrenContainerLogger mChildrenContainerLogger;
     // CONV_ADD BEGIN: notif-group-style-ext
     private NotificationGroupStyleEx mNotificationGroupStyleEx = NotificationGroupStyleEx.EMPTY;
+    private final org.aosp.sysui.ext.notification.group.NotificationSingleCardOverlayHost
+            mSingleCardHost =
+                    new org.aosp.sysui.ext.notification.group.NotificationSingleCardOverlayHost(
+                            this);
+    private static final SourceType OPLUS_CARD_ROUNDNESS = SourceType.from("OplusCardStyle");
     // CONV_ADD END
     private ColorUpdateLogger mColorUpdateLogger;
     private BundleInteractionLogger mBundleInteractionLogger;
@@ -773,6 +778,9 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
             mUpdateSelfBackgroundOnUpdate = false;
             updateBackgroundColorsOfSelf();
         }
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mSingleCardHost.syncState();
+        // CONV_ADD END
         setAnimatedBackgroundEnabled(mEntryAdapter.isEligibleForAnimatedBackground());
         Trace.endSection();
     }
@@ -2040,9 +2048,24 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
     // CONV_ADD BEGIN: notif-group-style-ext
     public void setNotificationGroupStyleEx(@NonNull NotificationGroupStyleEx styleEx) {
         mNotificationGroupStyleEx = styleEx;
+        mSingleCardHost.setStyleEx(styleEx);
         if (mChildrenContainer != null) {
             mChildrenContainer.setNotificationGroupStyleEx(styleEx);
         }
+        org.aosp.sysui.ext.features.notification.NotificationCardStyle cardStyle =
+                styleEx.cardStyle();
+        if (mBackgroundNormal != null) {
+            mBackgroundNormal.setCardStyle(cardStyle);
+        }
+        updateMaxRadius();
+        if (cardStyle.getEnabled() && cardStyle.getRoundAllCards()) {
+            requestTopRoundness(1f, OPLUS_CARD_ROUNDNESS);
+            requestBottomRoundness(1f, OPLUS_CARD_ROUNDNESS);
+        } else {
+            requestTopRoundness(0f, OPLUS_CARD_ROUNDNESS);
+            requestBottomRoundness(0f, OPLUS_CARD_ROUNDNESS);
+        }
+        mSingleCardHost.syncState();
     }
     // CONV_ADD END
 
@@ -2601,6 +2624,9 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
                     + "heightMeasureSpec=" + MeasureSpec.toString(heightMeasureSpec) + ")");
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mSingleCardHost.measureOverlay(widthMeasureSpec);
+        // CONV_ADD END
 
         Trace.endSection();
     }
@@ -3402,6 +3428,9 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
         mUserExpanded = userExpanded;
 
         onExpansionChanged(reason == ExpansionReason.USER_ACTION, wasExpanded);
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mSingleCardHost.syncState();
+        // CONV_ADD END
         if (!wasExpanded && isExpanded()
                 && getActualHeight() != getIntrinsicHeight()) {
             notifyHeightChanged(/* needsAnimation= */ true, "ENR.setUserExpanded");
@@ -3412,6 +3441,9 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
         boolean wasExpanded = isExpanded();
         mHasUserChangedExpansion = false;
         mUserExpanded = false;
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mSingleCardHost.syncState();
+        // CONV_ADD END
         if (wasExpanded != isExpanded()) {
             if (mIsSummaryWithChildren) {
                 mChildrenContainer.onExpansionChanged();
@@ -3739,6 +3771,10 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
         Trace.beginSection(appendTraceStyleTag("ExpNotRow#onLayout"));
         int intrinsicBefore = getIntrinsicHeight();
         super.onLayout(changed, left, top, right, bottom);
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mSingleCardHost.syncState();
+        mSingleCardHost.layoutOverlay(right - left);
+        // CONV_ADD END
         if (intrinsicBefore != getIntrinsicHeight()
                 && (intrinsicBefore != 0 || getActualHeight() > 0)) {
             notifyHeightChanged(/* needsAnimation= */ true, "ENR.onLayout");
@@ -4527,7 +4563,10 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
             return getHeadsUpHeight();
         }
         NotificationContentView showingLayout = getShowingLayout();
-        return showingLayout.getMinHeight();
+        // CONV_MOD BEGIN: notif-group-style-ext
+        // return showingLayout.getMinHeight();
+        return mSingleCardHost.resolveCollapsedHeightPx(showingLayout.getMinHeight());
+        // CONV_MOD END
     }
 
     @Override
@@ -5014,6 +5053,15 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
     @Override
     float calculateMaxRadius() {
         float radius = super.calculateMaxRadius();
+        // CONV_ADD BEGIN: notif-group-style-ext
+        if (mNotificationGroupStyleEx != null
+                && mNotificationGroupStyleEx.cardStyle().getEnabled()) {
+            radius = android.util.TypedValue.applyDimension(
+                    android.util.TypedValue.COMPLEX_UNIT_DIP,
+                    mNotificationGroupStyleEx.cardStyle().getCardCornerRadiusDp(),
+                    getResources().getDisplayMetrics());
+        }
+        // CONV_ADD END
         if (isBundle()) {
             // Bundle headers may be small enough that the max radius used for the ENR would
             // clip more off the corner of the bundle header than the header height would allow.

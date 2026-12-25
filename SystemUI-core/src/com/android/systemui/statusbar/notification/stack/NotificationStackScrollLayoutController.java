@@ -156,6 +156,10 @@ import javax.inject.Inject;
 import javax.inject.Named;
 import javax.inject.Provider;
 
+// CONV_ADD BEGIN: notif-group-style-ext
+import org.aosp.sysui.ext.features.notification.NotificationGroupStyleEx;
+// CONV_ADD END
+
 /**
  * Controller for {@link NotificationStackScrollLayout}.
  */
@@ -206,6 +210,9 @@ public class NotificationStackScrollLayoutController implements Dumpable {
     private final DisplayStateInteractor mDisplayStateInteractor;
     private final SharedContainerTransitionAnimator mSharedContainerTransitionAnimator;
     private final JavaAdapter mJavaAdapter;
+    // CONV_ADD BEGIN: notif-group-style-ext
+    private final NotificationGroupStyleEx mNotificationGroupStyleEx;
+    // CONV_ADD END
 
     private final GroupExpansionManager mGroupExpansionManager;
     private NotificationStackScrollLayout mView;
@@ -925,7 +932,11 @@ public class NotificationStackScrollLayoutController implements Dumpable {
             HeadsUpNotificationInteractor headsUpNotificationInteractor,
             DisplayStateInteractor displayStateInteractor,
             SharedContainerTransitionAnimator sharedContainerTransitionAnimator,
-            JavaAdapter javaAdapter) {
+            JavaAdapter javaAdapter,
+            // CONV_ADD BEGIN: notif-group-style-ext
+            NotificationGroupStyleEx notificationGroupStyleEx
+            // CONV_ADD END
+            ) {
         mView = view;
         mViewBinder = viewBinder;
         mStackStateLogger = stackLogger;
@@ -984,6 +995,9 @@ public class NotificationStackScrollLayoutController implements Dumpable {
         mDisplayStateInteractor = displayStateInteractor;
         mSharedContainerTransitionAnimator = sharedContainerTransitionAnimator;
         mJavaAdapter = javaAdapter;
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mNotificationGroupStyleEx = notificationGroupStyleEx;
+        // CONV_ADD END
         if (SceneContainerFlag.isEnabled()) {
             mWakeUpCoordinator.setStackScroller(this);
         }
@@ -996,6 +1010,9 @@ public class NotificationStackScrollLayoutController implements Dumpable {
         mView.setStackStateLogger(mStackStateLogger);
         mView.setController(this);
         mView.setLogger(mLogger);
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mView.setNotificationGroupStyleEx(mNotificationGroupStyleEx);
+        // CONV_ADD END
         mTouchHandler = new TouchHandler();
         mView.setTouchHandler(mTouchHandler);
         mView.setResetUserExpandedStatesRunnable(mNotificationsController::resetUserExpandedStates);

@@ -15,6 +15,7 @@
  */
 package org.aosp.sysui.ext.product
 
+import org.aosp.sysui.ext.features.notification.NotificationCardStyle
 import org.aosp.sysui.ext.features.notification.NotificationGroupHeaderStyle
 import org.aosp.sysui.ext.features.notification.NotificationGroupStyleEx
 import org.aosp.sysui.ext.features.notification.NotificationGroupStyleRequest
@@ -35,6 +36,10 @@ class NotificationGroupStyleExTest {
         assertNull(ex.expandAnimSpec(expanding = true))
         assertNull(ex.expandAnimSpec(expanding = false))
         assertEquals(NotificationGroupHeaderStyle.ORIGINAL, ex.headerStyle())
+        assertEquals(NotificationCardStyle.ORIGINAL, ex.cardStyle())
+        assertFalse(ex.cardStyle().enabled)
+        assertFalse(ex.cardStyle().useColorOsSingleCardOverlay)
+        assertFalse(ex.cardStyle().drawGlassBorder)
         assertFalse(ex.headerStyle().showIndependentChildCardsDuringTransition)
         assertEquals(0, ex.collapsedStackLayerCount())
         val t =
@@ -61,14 +66,14 @@ class NotificationGroupStyleExTest {
     fun oplusSpacingAndHeaderStyleMatchColorOsValuesWithoutStacking() {
         val impl = OplusNotificationGroupStyleExImpl()
         val spacing = impl.spacing()
-        assertEquals(8, spacing.dividerHeightDp)
-        assertEquals(3, spacing.childPaddingDp)
-        assertEquals(10, spacing.collapsedBottomPaddingDp)
-        assertEquals(10, spacing.collapsedTopPaddingDp)
+        assertEquals(10, spacing.dividerHeightDp)
+        assertEquals(6, spacing.childPaddingDp)
+        assertEquals(14, spacing.collapsedBottomPaddingDp)
+        assertEquals(14, spacing.collapsedTopPaddingDp)
         assertEquals(12, spacing.expandHeaderPaddingTopDp)
         assertEquals(20, spacing.headerTitleTextSizeDp)
         assertEquals(26, spacing.collapseButtonSizeDp)
-        assertEquals(14, spacing.countPillHeightDp)
+        assertEquals(18, spacing.countPillHeightDp)
         assertEquals(11, spacing.countPillTextSizeDp)
         assertEquals(0, impl.collapsedStackLayerCount())
         assertTrue(impl.headerStyle().useCustomExpandedHeader)
@@ -76,6 +81,19 @@ class NotificationGroupStyleExTest {
         assertTrue(impl.headerStyle().useCollapsedCardOverlay)
         assertTrue(impl.headerStyle().roundAllExpandedChildren)
         assertTrue(impl.headerStyle().showIndependentChildCardsDuringTransition)
+
+        val card = impl.cardStyle()
+        assertTrue(card.enabled)
+        assertEquals(24, card.cardCornerRadiusDp)
+        assertEquals(10, card.cardGapDp)
+        assertTrue(card.roundAllCards)
+        assertTrue(card.useColorOsSingleCardOverlay)
+        assertTrue(card.drawGlassBorder)
+        assertEquals(38, card.appIconSizeDp)
+        assertEquals(10, card.appIconCornerRadiusDp)
+        assertEquals(18, card.countBadgeHeightDp)
+        assertEquals(16, card.lineAvatarSizeDp)
+        assertEquals(6, card.lineGapDp)
     }
 
     @Test

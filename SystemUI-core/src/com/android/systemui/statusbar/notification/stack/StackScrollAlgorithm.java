@@ -47,6 +47,12 @@ import com.android.systemui.statusbar.notification.row.StackScrollerDecorView;
 import java.util.ArrayList;
 import java.util.List;
 
+// CONV_ADD BEGIN: notif-group-style-ext
+import android.util.TypedValue;
+import org.aosp.sysui.ext.features.notification.NotificationCardStyle;
+import org.aosp.sysui.ext.features.notification.NotificationGroupStyleEx;
+// CONV_ADD END
+
 /**
  * The Algorithm of the
  * {@link com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayout} which can
@@ -86,6 +92,16 @@ public class StackScrollAlgorithm {
     private int mHeadsUpCyclingPadding;
     // mFullQsHeadsUpTop is only valid when SceneContainerFlag is on.
     private float mFullQsHeadsUpTop = -1;
+    // CONV_ADD BEGIN: notif-group-style-ext
+    private NotificationGroupStyleEx mNotificationGroupStyleEx = NotificationGroupStyleEx.EMPTY;
+
+    public void setNotificationGroupStyleEx(NotificationGroupStyleEx styleEx) {
+        mNotificationGroupStyleEx = styleEx != null ? styleEx : NotificationGroupStyleEx.EMPTY;
+        if (mHostView != null) {
+            updateResources(mHostView.getContext());
+        }
+    }
+    // CONV_ADD END
 
     public StackScrollAlgorithm(
             Context context,
@@ -132,6 +148,23 @@ public class StackScrollAlgorithm {
         mQuickQsOffsetHeight = SystemBarUtils.getQuickQsOffsetHeight(context);
         mSmallCornerRadius = res.getDimension(R.dimen.notification_corner_radius_small);
         mLargeCornerRadius = res.getDimension(R.dimen.notification_corner_radius);
+        // CONV_ADD BEGIN: notif-group-style-ext
+        NotificationCardStyle cardStyle = mNotificationGroupStyleEx.cardStyle();
+        if (cardStyle.getEnabled()) {
+            mPaddingBetweenElements = (int) TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP,
+                    cardStyle.getCardGapDp(),
+                    res.getDisplayMetrics());
+            float colorOsRadius = TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP,
+                    cardStyle.getCardCornerRadiusDp(),
+                    res.getDisplayMetrics());
+            mLargeCornerRadius = colorOsRadius;
+            if (cardStyle.getRoundAllCards()) {
+                mSmallCornerRadius = colorOsRadius;
+            }
+        }
+        // CONV_ADD END
         mHeadsUpAnimator.updateResources(context);
     }
 

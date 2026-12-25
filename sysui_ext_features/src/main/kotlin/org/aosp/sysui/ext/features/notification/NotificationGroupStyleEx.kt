@@ -132,8 +132,34 @@ data class NotificationGroupChildTransform(
 }
 
 /**
+ * Card surface, corner radius, inter-card spacing, and collapsed single-card styling policy for
+ * ColorOS notification alignment. Default `ORIGINAL` preserves native AOSP behavior.
+ */
+data class NotificationCardStyle(
+    val enabled: Boolean = false,
+    val cardCornerRadiusDp: Int = 24,
+    val cardGapDp: Int = 10,
+    val roundAllCards: Boolean = false,
+    val useColorOsSingleCardOverlay: Boolean = false,
+    val drawGlassBorder: Boolean = false,
+    val appIconSizeDp: Int = 38,
+    val appIconCornerRadiusDp: Int = 10,
+    val countBadgeHeightDp: Int = 18,
+    val lineAvatarSizeDp: Int = 16,
+    val lineGapDp: Int = 6,
+    val horizontalPaddingStartDp: Int = 14,
+    val horizontalPaddingEndDp: Int = 16,
+    val verticalPaddingDp: Int = 14,
+) {
+    companion object {
+        @JvmField val ORIGINAL: NotificationCardStyle = NotificationCardStyle()
+    }
+}
+
+/**
  * Extension contract for grouped notification styling (expanded header, collapsed summary card
- * overlay, icon count pill, spacing, spring transition choreography, and child card transforms).
+ * overlay, icon count pill, spacing, spring transition choreography, and child card transforms)
+ * as well as ColorOS card surface and collapsed single-card presentation.
  * Default methods preserve native AOSP behavior.
  */
 interface NotificationGroupStyleEx : ExtLifecycle {
@@ -142,6 +168,9 @@ interface NotificationGroupStyleEx : ExtLifecycle {
 
     /** Header and card presentation policy for expanded/collapsed groups. */
     fun headerStyle(): NotificationGroupHeaderStyle = NotificationGroupHeaderStyle.ORIGINAL
+
+    /** Card surface, corner radius, gap, and single-card presentation policy. */
+    fun cardStyle(): NotificationCardStyle = NotificationCardStyle.ORIGINAL
 
     /** Per-channel spring choreography for expand/collapse, or null for native AOSP animation. */
     fun expandAnimSpec(expanding: Boolean): NotificationGroupAnimSpec? = null

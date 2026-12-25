@@ -15,6 +15,7 @@
  */
 package org.aosp.sysui.ext.features.notification.impl
 
+import org.aosp.sysui.ext.features.notification.NotificationCardStyle
 import org.aosp.sysui.ext.features.notification.NotificationGroupAnimSpec
 import org.aosp.sysui.ext.features.notification.NotificationGroupChildTransform
 import org.aosp.sysui.ext.features.notification.NotificationGroupHeaderStyle
@@ -27,20 +28,20 @@ import javax.inject.Inject
 import kotlin.math.max
 
 /**
- * OPPO ColorOS 17 grouped notification presentation & spring choreography:
- * - Collapsed state: single clean flat preview card (rounded app icon + corner count pill badge +
- *   up to 3 stacked single-line message previews + right-aligned timestamp, no chevron).
+ * OPPO ColorOS 17 notification & grouped notification presentation + spring choreography:
+ * - Card surface: independent 24dp rounded translucent frosted glass cards with 1dp luminous
+ *   gradient rim border and 10dp inter-card spacing across both single and grouped notifications.
+ * - Single card (collapsed): 38dp full-color rounded-square app icon, semibold title + right
+ *   timestamp + optional subtle expand chevron (no AOSP app-name header chrome), up to 2 lines of
+ *   body text, and optional 36dp right largeIcon thumbnail.
+ * - Grouped card (collapsed): single clean flat preview card (38dp rounded app icon + bright
+ *   pearl-white corner count circle/pill + up to 3 stacked single-line previews with optional 16dp
+ *   circular sender avatars + semibold title / regular body spans + right timestamp, no chevron).
  * - Expanded state: clean `20dp` semibold group title + `26dp` oval collapse chevron button,
- *   independent full-rounded child cards, restored child icons, `8dp` card gap, and `1.0f` scale.
+ *   independent full-rounded child cards, restored child icons, `10dp` card gap, and `1.0f` scale.
  * - Transition (`GroupExpansionAnimParams` + `OplusNotificationChildrenContainerOverlayExImpl`):
  *   - Independent child cards from frame 1 (no giant stretching parent background box).
- *   - Two-phase split choreography (`splitPoint = 0.30f` expand / `0.40f` collapse): phase 1 keeps
- *     collapsed card opaque while morphing/clipping its rounded outline height toward child 0 as
- *     it glides down with child 0; phase 2 cross-fades the collapsed card out into child 0.
- *   - Expanded header glides up `24dp -> 0dp`, unblurs (`30px -> 0px` RenderEffect), and fades in
- *     while the count pill badge scales smoothly `1f -> 0f`.
- *   - Children fan out with per-channel ColorOS spring physics (`COUISpringInterpolator` math)
- *     and depth scale `max(0.1f, 1.0f - index * 0.05f) -> 1.0f`.
+ *   - Two-phase split choreography (`splitPoint = 0.30f` expand / `0.40f` collapse).
  */
 class OplusNotificationGroupStyleExImpl @Inject constructor() : NotificationGroupStyleEx {
     private val lifecycle = ExtLifecycleController()
@@ -56,6 +57,8 @@ class OplusNotificationGroupStyleExImpl @Inject constructor() : NotificationGrou
     override fun spacing(): NotificationGroupSpacing = COLOROS_SPACING
 
     override fun headerStyle(): NotificationGroupHeaderStyle = COLOROS_HEADER_STYLE
+
+    override fun cardStyle(): NotificationCardStyle = COLOROS_CARD_STYLE
 
     override fun expandAnimSpec(expanding: Boolean): NotificationGroupAnimSpec =
         if (expanding) EXPAND_ANIM_SPEC else COLLAPSE_ANIM_SPEC
@@ -125,14 +128,14 @@ class OplusNotificationGroupStyleExImpl @Inject constructor() : NotificationGrou
 
         private val COLOROS_SPACING =
             NotificationGroupSpacing(
-                dividerHeightDp = 8,
-                childPaddingDp = 3,
-                collapsedBottomPaddingDp = 10,
-                collapsedTopPaddingDp = 10,
+                dividerHeightDp = 10,
+                childPaddingDp = 6,
+                collapsedBottomPaddingDp = 14,
+                collapsedTopPaddingDp = 14,
                 expandHeaderPaddingTopDp = 12,
                 headerTitleTextSizeDp = 20,
                 collapseButtonSizeDp = 26,
-                countPillHeightDp = 14,
+                countPillHeightDp = 18,
                 countPillTextSizeDp = 11,
             )
 
@@ -143,6 +146,24 @@ class OplusNotificationGroupStyleExImpl @Inject constructor() : NotificationGrou
                 useCollapsedCardOverlay = true,
                 roundAllExpandedChildren = true,
                 showIndependentChildCardsDuringTransition = true,
+            )
+
+        private val COLOROS_CARD_STYLE =
+            NotificationCardStyle(
+                enabled = true,
+                cardCornerRadiusDp = 24,
+                cardGapDp = 10,
+                roundAllCards = true,
+                useColorOsSingleCardOverlay = true,
+                drawGlassBorder = true,
+                appIconSizeDp = 38,
+                appIconCornerRadiusDp = 10,
+                countBadgeHeightDp = 18,
+                lineAvatarSizeDp = 16,
+                lineGapDp = 6,
+                horizontalPaddingStartDp = 14,
+                horizontalPaddingEndDp = 16,
+                verticalPaddingDp = 14,
             )
 
         // Exact ColorOS 17 GroupExpansionAnimParams.GroupExpandParams values.

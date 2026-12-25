@@ -163,11 +163,25 @@ private fun ClearAllPillButton(
     onClick: () -> Unit,
 ) {
     val description = stringResource(R.string.accessibility_clear_all)
+    val shape = RoundedCornerShape((heightDp / 2).dp)
     Surface(
         modifier = Modifier.width(widthDp.dp).height(heightDp.dp),
-        shape = RoundedCornerShape((heightDp / 2).dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 4.dp,
+        shape = shape,
+        color = androidx.compose.ui.graphics.Color(0x8A787C86),
+        border =
+            androidx.compose.foundation.BorderStroke(
+                width = 1.dp,
+                brush =
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        colors =
+                            listOf(
+                                androidx.compose.ui.graphics.Color(0x78FFFFFF),
+                                androidx.compose.ui.graphics.Color(0x28FFFFFF),
+                                androidx.compose.ui.graphics.Color(0x52FFFFFF),
+                            )
+                    ),
+            ),
+        shadowElevation = 6.dp,
     ) {
         Box(
             modifier =
@@ -179,8 +193,8 @@ private fun ClearAllPillButton(
             Icon(
                 painter = painterResource(id = R.drawable.ic_close),
                 contentDescription = null,
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(22.dp),
+                tint = androidx.compose.ui.graphics.Color.White,
             )
         }
     }
@@ -189,19 +203,38 @@ private fun ClearAllPillButton(
 @Composable
 private fun NotificationSettingsButton(onClick: () -> Unit) {
     val description = stringResource(R.string.notification_settings_button_description)
-    Box(
-        modifier =
-            Modifier.height(24.dp)
-                .padding(horizontal = 8.dp)
-                .semantics { contentDescription = description }
-                .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    Surface(
+        modifier = Modifier.size(40.dp),
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = androidx.compose.ui.graphics.Color(0x78787C86),
+        border =
+            androidx.compose.foundation.BorderStroke(
+                width = 1.dp,
+                brush =
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        colors =
+                            listOf(
+                                androidx.compose.ui.graphics.Color(0x70FFFFFF),
+                                androidx.compose.ui.graphics.Color(0x24FFFFFF),
+                                androidx.compose.ui.graphics.Color(0x48FFFFFF),
+                            )
+                    ),
+            ),
+        shadowElevation = 4.dp,
     ) {
-        Icon(
-            painter = painterResource(id = R.drawable.ic_qs_footer_settings),
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.onSurface,
-        )
+        Box(
+            modifier =
+                Modifier.fillMaxSize()
+                    .semantics { contentDescription = description }
+                    .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_qs_footer_settings),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = androidx.compose.ui.graphics.Color.White,
+            )
+        }
     }
 }

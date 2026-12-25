@@ -51,6 +51,11 @@ import com.google.android.material.focus.FocusRingDrawable;
 import java.io.PrintWriter;
 import java.util.Arrays;
 
+// CONV_ADD BEGIN: notif-group-style-ext
+import org.aosp.sysui.ext.features.notification.NotificationCardStyle;
+import org.aosp.sysui.ext.notification.group.NotificationCardSurfaceHost;
+// CONV_ADD END
+
 /**
  * A view that can be used for both the dimmed and normal background of an notification.
  */
@@ -112,8 +117,15 @@ public class NotificationBackgroundView extends View implements Dumpable,
                 }
             });
 
+    // CONV_ADD BEGIN: notif-group-style-ext
+    private final NotificationCardSurfaceHost mCardSurfaceHost;
+    // CONV_ADD END
+
     public NotificationBackgroundView(Context context, AttributeSet attrs) {
         super(context, attrs);
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mCardSurfaceHost = new NotificationCardSurfaceHost(context);
+        // CONV_ADD END
         mDontModifyCorners = getResources().getBoolean(R.bool.config_clipNotificationsToOutline);
         mLightColoredStatefulColors = getResources().getColorStateList(
                 R.color.notification_state_color_light);
@@ -123,6 +135,13 @@ public class NotificationBackgroundView extends View implements Dumpable,
         mBlurRadius = getResources().getDimensionPixelSize(
                 R.dimen.notification_background_blur_radius);
     }
+
+    // CONV_ADD BEGIN: notif-group-style-ext
+    public void setCardStyle(@NonNull NotificationCardStyle cardStyle) {
+        mCardSurfaceHost.setCardStyle(cardStyle);
+        invalidate();
+    }
+    // CONV_ADD END
 
     @Override
     protected void onAttachedToWindow() {
@@ -170,16 +189,29 @@ public class NotificationBackgroundView extends View implements Dumpable,
             if (!NotificationAddXOnHoverToDismiss.isEnabled()) {
                 if (mBackground != null) {
                     Rect bounds = calculateBackgroundBoundsInLegacyMode();
-                    if (isLockscreenBlurForNotificationsEnabled() && mBlurDrawable != null
-                            && mShouldBlurBehind) {
+                    boolean hasBlur = isLockscreenBlurForNotificationsEnabled()
+                            && mBlurDrawable != null && mShouldBlurBehind;
+                    if (hasBlur) {
                         mBlurDrawable.setBounds(bounds.left, bounds.top, bounds.right,
                                 bounds.bottom);
                         updateBlurDrawableCornerRadii();
                         mBlurDrawable.draw(canvas);
                     }
 
-                    mBackground.setBounds(bounds);
-                    mBackground.draw(canvas);
+                    // CONV_MOD BEGIN: notif-group-style-ext
+                    // mBackground.setBounds(bounds);
+                    // mBackground.draw(canvas);
+                    if (!mCardSurfaceHost.drawGlassCard(
+                            canvas,
+                            bounds,
+                            mCornerRadii,
+                            ContrastColorUtil.isColorDark(mNormalColor),
+                            hasBlur,
+                            mTintColor == mNormalColor ? 0 : mTintColor)) {
+                        mBackground.setBounds(bounds);
+                        mBackground.draw(canvas);
+                    }
+                    // CONV_MOD END
                 }
                 canvas.restore();
                 return;
@@ -193,15 +225,28 @@ public class NotificationBackgroundView extends View implements Dumpable,
             if (mDrawDismissButtonCutout) {
                 canvas.clipPath(calculateDismissButtonCutoutPath(backgroundBounds));
             }
-            if (isLockscreenBlurForNotificationsEnabled() && mBlurDrawable != null
-                    && mShouldBlurBehind) {
+            boolean hasBlur = isLockscreenBlurForNotificationsEnabled()
+                    && mBlurDrawable != null && mShouldBlurBehind;
+            if (hasBlur) {
                 mBlurDrawable.setBounds(backgroundBounds);
                 updateBlurDrawableCornerRadii();
                 mBlurDrawable.draw(canvas);
             }
             if (mBackground != null) {
-                mBackground.setBounds(backgroundBounds);
-                mBackground.draw(canvas);
+                // CONV_MOD BEGIN: notif-group-style-ext
+                // mBackground.setBounds(backgroundBounds);
+                // mBackground.draw(canvas);
+                if (!mCardSurfaceHost.drawGlassCard(
+                        canvas,
+                        backgroundBounds,
+                        mCornerRadii,
+                        ContrastColorUtil.isColorDark(mNormalColor),
+                        hasBlur,
+                        mTintColor == mNormalColor ? 0 : mTintColor)) {
+                    mBackground.setBounds(backgroundBounds);
+                    mBackground.draw(canvas);
+                }
+                // CONV_MOD END
             }
 
             canvas.restore();

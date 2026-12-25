@@ -123,6 +123,8 @@ public class ExpandableNotificationRowController implements NotifViewController 
     private final NotificationChildrenContainerLogger mChildrenContainerLogger;
     // CONV_ADD BEGIN: notif-group-style-ext
     private final NotificationGroupStyleEx mNotificationGroupStyleEx;
+    private final org.aosp.sysui.ext.notification.longpress.NotificationLongPressMenuHost
+            mLongPressMenuHost;
     // CONV_ADD END
     private final NotificationGutsManager mNotificationGutsManager;
     private final OnUserInteractionCallback mOnUserInteractionCallback;
@@ -320,7 +322,12 @@ public class ExpandableNotificationRowController implements NotifViewController 
             NotificationActivityStarter notificationActivityStarter,
             Optional<AnimatedNotificationBackgroundProvider> animatedNotificationBackgroundProvider,
             AnimationStatusRepository animationStatusRepository,
-            NotificationStackScrollLayoutController notificationStackScrollController) {
+            NotificationStackScrollLayoutController notificationStackScrollController,
+            // CONV_ADD BEGIN: notif-long-press-ext
+            org.aosp.sysui.ext.notification.longpress.NotificationLongPressMenuHost
+                    longPressMenuHost
+            // CONV_ADD END
+            ) {
         mView = view;
         mContext = context;
         mListContainer = listContainer;
@@ -350,6 +357,7 @@ public class ExpandableNotificationRowController implements NotifViewController 
         mChildrenContainerLogger = childrenContainerLogger;
         // CONV_ADD BEGIN: notif-group-style-ext
         mNotificationGroupStyleEx = notificationGroupStyleEx;
+        mLongPressMenuHost = longPressMenuHost;
         // CONV_ADD END
         mColorUpdateLogger = colorUpdateLogger;
         mLogBufferLogger = logBufferLogger;
@@ -447,6 +455,11 @@ public class ExpandableNotificationRowController implements NotifViewController 
             mView.setLongPressListener((v, x, y, item) -> {
                 mMSDLPlayer.playToken(MSDLToken.LONG_PRESS, null);
 
+                // CONV_ADD BEGIN: notif-long-press-ext
+                if (mLongPressMenuHost.tryShowPopupMenu(mView, x, y)) {
+                    return true;
+                }
+                // CONV_ADD END
                 if (mView.isSummaryWithChildren() && !mView.isBundle()) {
                     mView.expandNotification();
                     return true;

@@ -20,8 +20,10 @@ import dagger.Binds
 import dagger.Module
 import org.aosp.sysui.ext.features.shade.ShadeLayoutEx
 import org.aosp.sysui.ext.features.notification.NotificationGroupStyleEx
+import org.aosp.sysui.ext.features.notification.NotificationLongPressEx
 import org.aosp.sysui.ext.features.notification.NotificationStackingEx
 import org.aosp.sysui.ext.features.notification.impl.OplusNotificationGroupStyleExImpl
+import org.aosp.sysui.ext.features.notification.impl.OplusNotificationLongPressExImpl
 import org.aosp.sysui.ext.features.notification.impl.OplusNotificationStackingExImpl
 import org.aosp.sysui.ext.features.shade.ShadeNotificationActionsEx
 import org.aosp.sysui.ext.features.shade.impl.ShadeLayoutExImpl
@@ -54,4 +56,10 @@ abstract class ShadeExtAospBridgeModule {
     abstract fun bindNotificationStackingEx(
         impl: OplusNotificationStackingExImpl
     ): NotificationStackingEx
+
+    @Binds
+    @SysUISingleton
+    abstract fun bindNotificationLongPressEx(
+        impl: OplusNotificationLongPressExImpl
+    ): NotificationLongPressEx
 }

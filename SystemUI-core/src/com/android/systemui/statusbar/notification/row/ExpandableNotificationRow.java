@@ -559,6 +559,12 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
 
     public void setGroupExpansionChanging(boolean changing) {
         mGroupExpansionChanging = changing;
+        // CONV_ADD BEGIN: notif-group-style-ext
+        if (mIsSummaryWithChildren && mChildrenContainer != null) {
+            mChildrenContainer.onGroupExpansionChangingChanged(changing);
+            updateBackgroundForGroupState();
+        }
+        // CONV_ADD END
     }
 
     @Override
@@ -4649,8 +4655,25 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
             mShowNoBackground = true;
             mChildrenContainer.updateHeaderForExpansion(mShowNoBackground);
         } else if (mIsSummaryWithChildren) {
-            mShowNoBackground = !mShowGroupBackgroundWhenExpanded && isGroupExpanded()
-                    && !isGroupExpansionChanging() && !isUserSwipingToExpandRow();
+            // CONV_MOD BEGIN: notif-group-style-ext
+            // mShowNoBackground = !mShowGroupBackgroundWhenExpanded && isGroupExpanded()
+            //         && !isGroupExpansionChanging() && !isUserSwipingToExpandRow();
+            boolean independentChildCards =
+                    mNotificationGroupStyleEx.headerStyle()
+                            .getShowIndependentChildCardsDuringTransition()
+                            && mChildrenContainer != null
+                            && mChildrenContainer.getNotificationChildCount() > 1;
+            if (independentChildCards) {
+                mShowNoBackground = !mShowGroupBackgroundWhenExpanded
+                        && (isGroupExpanded()
+                        || isGroupExpansionChanging()
+                        || isUserSwipingToExpandRow()
+                        || mChildrenContainer.isGroupStyleTransitioning());
+            } else {
+                mShowNoBackground = !mShowGroupBackgroundWhenExpanded && isGroupExpanded()
+                        && !isGroupExpansionChanging() && !isUserSwipingToExpandRow();
+            }
+            // CONV_MOD END
             mChildrenContainer.updateHeaderForExpansion(mShowNoBackground);
             List<ExpandableNotificationRow> children = mChildrenContainer.getAttachedChildren();
             for (int i = 0; i < children.size(); i++) {

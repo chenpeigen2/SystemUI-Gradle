@@ -914,7 +914,16 @@ public class NotificationChildrenContainer extends ViewGroup
             }
             childState.location = parentState.location;
             childState.inShelf = parentState.inShelf;
-            yPosition += intrinsicHeight;
+            // CONV_MOD BEGIN: notif-group-style-ext
+            // yPosition += intrinsicHeight;
+            if (!mChildrenExpanded && mContainingNotification != null
+                    && mContainingNotification.isGroupExpansionChanging()
+                    && mGroupStyleHost.isGroupSplitTransitionEnabled()) {
+                yPosition += 0;
+            } else {
+                yPosition += intrinsicHeight;
+            }
+            // CONV_MOD END
 
             // If this is a group summary and a child of a bundle, then the clip path needs to
             // be expanded otherwise the summary children will be clipped when translated
@@ -1103,25 +1112,32 @@ public class NotificationChildrenContainer extends ViewGroup
             // There is no fake shadow to be drawn on the children
             child.setFakeShadowIntensity(0.0f, 0.0f, 0, 0);
         }
-        if (mGroupOverFlowState != null) {
-            mGroupOverFlowState.applyToView(mOverflowNumber);
+        // CONV_MOD BEGIN: notif-group-style-ext
+        if (!mGroupStyleHost.ownsHeader()) {
+            if (mGroupOverFlowState != null) {
+                mGroupOverFlowState.applyToView(mOverflowNumber);
+                mNeverAppliedGroupState = false;
+            }
+            if (mHeaderViewState != null) {
+                mHeaderViewState.applyToView(mGroupHeader);
+            }
+            // Only apply the special viewState for the header's children if we're not currently
+            // showing the minimized header.
+            if (!showingAsLowPriority()) {
+                if (mTopLineViewState != null) {
+                    mTopLineViewState.applyToView(mGroupHeader.getTopLineView());
+                }
+                if (mExpandButtonViewState != null) {
+                    mExpandButtonViewState.applyToView(mGroupHeader.getExpandButton());
+                }
+            }
+        } else {
             mNeverAppliedGroupState = false;
         }
-        if (mHeaderViewState != null) {
-            mHeaderViewState.applyToView(mGroupHeader);
-        }
-        // Only apply the special viewState for the header's children if we're not currently showing
-        // the minimized header.
-        if (!showingAsLowPriority()) {
-            if (mTopLineViewState != null) {
-                mTopLineViewState.applyToView(mGroupHeader.getTopLineView());
-            }
-            if (mExpandButtonViewState != null) {
-                mExpandButtonViewState.applyToView(mGroupHeader.getExpandButton());
-            }
-        }
+        // CONV_MOD END
         updateChildrenClipping();
         // CONV_ADD BEGIN: notif-group-style-ext
+        mGroupStyleHost.hideNativeOverflowIfActive(mOverflowNumber);
         mGroupStyleHost.applyState(
                 mAttachedChildren,
                 mGroupHeader,
@@ -1158,6 +1174,9 @@ public class NotificationChildrenContainer extends ViewGroup
                 child.setVisibility(visible ? VISIBLE : INVISIBLE);
             }
 
+            // CONV_ADD BEGIN: notif-group-style-ext
+            clipBottomAmount = mGroupStyleHost.fixChildClipBottomAmount(clipBottomAmount, child);
+            // CONV_ADD END
             child.setClipBottomAmount(clipBottomAmount);
         }
     }
@@ -1275,34 +1294,45 @@ public class NotificationChildrenContainer extends ViewGroup
             // There is no fake shadow to be drawn on the children
             child.setFakeShadowIntensity(0.0f, 0.0f, 0, 0);
         }
-        if (mOverflowNumber != null) {
-            if (mNeverAppliedGroupState) {
-                float oldAlpha = mGroupOverFlowState.getAlpha();
-                String oldReason = mGroupOverFlowState.getAlphaReason();
-                mGroupOverFlowState.setAlpha(0, "group overflow init");
-                mGroupOverFlowState.applyToView(mOverflowNumber);
-                mGroupOverFlowState.setAlpha(oldAlpha, oldReason);
-                mNeverAppliedGroupState = false;
+        // CONV_MOD BEGIN: notif-group-style-ext
+        if (!mGroupStyleHost.ownsHeader()) {
+            if (mOverflowNumber != null) {
+                if (mNeverAppliedGroupState) {
+                    float oldAlpha = mGroupOverFlowState.getAlpha();
+                    String oldReason = mGroupOverFlowState.getAlphaReason();
+                    mGroupOverFlowState.setAlpha(0, "group overflow init");
+                    mGroupOverFlowState.applyToView(mOverflowNumber);
+                    mGroupOverFlowState.setAlpha(oldAlpha, oldReason);
+                    mNeverAppliedGroupState = false;
+                }
+                mGroupOverFlowState.animateTo(mOverflowNumber, properties);
             }
-            mGroupOverFlowState.animateTo(mOverflowNumber, properties);
-        }
-        if (mGroupHeader != null) {
-            if (mHeaderViewState != null) {
-                // TODO(389839492): For Groups in Bundles mGroupHeader might be initialized
-                //  but mHeaderViewState is null.
-                mHeaderViewState.applyToView(mGroupHeader);
-            }
+            if (mGroupHeader != null) {
+                if (mHeaderViewState != null) {
+                    // TODO(389839492): For Groups in Bundles mGroupHeader might be initialized
+                    //  but mHeaderViewState is null.
+                    mHeaderViewState.applyToView(mGroupHeader);
+                }
 
-            if (mCurrentHeader instanceof NotificationHeaderView groupHeader) {
-                if (mTopLineViewState != null) {
-                    mTopLineViewState.animateTo(groupHeader.getTopLineView(), properties);
-                }
-                if (mExpandButtonViewState != null) {
-                    mExpandButtonViewState.animateTo(groupHeader.getExpandButton(), properties);
+                if (mCurrentHeader instanceof NotificationHeaderView groupHeader) {
+                    if (mTopLineViewState != null) {
+                        mTopLineViewState.animateTo(groupHeader.getTopLineView(), properties);
+                    }
+                    if (mExpandButtonViewState != null) {
+                        mExpandButtonViewState.animateTo(groupHeader.getExpandButton(), properties);
+                    }
                 }
             }
         }
+        // CONV_MOD END
         updateChildrenClipping();
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mGroupStyleHost.onStartAnimationToState(
+                mAttachedChildren,
+                mGroupHeader,
+                mUntruncatedChildCount,
+                mChildrenExpanded);
+        // CONV_ADD END
     }
 
     public ExpandableNotificationRow getViewAtPosition(float y) {
@@ -1367,11 +1397,22 @@ public class NotificationChildrenContainer extends ViewGroup
         }
         requestLayout();
     }
+
+    public void onGroupExpansionChangingChanged(boolean changing) {
+        mGroupStyleHost.onGroupExpansionChangingChanged(changing);
+    }
+
+    public boolean isGroupStyleTransitioning() {
+        return mGroupStyleHost.isTransitioning();
+    }
     // CONV_ADD END
 
     public void setContainingNotification(ExpandableNotificationRow parent) {
         mContainingNotification = parent;
         mGroupingUtil = new NotificationGroupingUtil(mContainingNotification);
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mGroupStyleHost.setContainingNotification(parent);
+        // CONV_ADD END
     }
 
     public ExpandableNotificationRow getContainingNotification() {
@@ -1400,6 +1441,16 @@ public class NotificationChildrenContainer extends ViewGroup
 
     private void updateHeaderVisibility(boolean animate) {
         if (isBundle()) return;
+        // CONV_ADD BEGIN: notif-group-style-ext
+        if (mGroupStyleHost.ownsHeader()) {
+            if (mGroupHeader != null) {
+                mGroupHeader.setVisibility(INVISIBLE);
+                mGroupHeader.setAlpha(0f);
+            }
+            mCurrentHeader = mGroupHeader;
+            return;
+        }
+        // CONV_ADD END
         ViewGroup desiredHeader;
         ViewGroup currentHeader = mCurrentHeader;
         desiredHeader = calculateDesiredHeader();

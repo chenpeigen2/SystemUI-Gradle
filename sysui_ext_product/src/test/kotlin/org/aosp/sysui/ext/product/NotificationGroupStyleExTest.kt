@@ -18,9 +18,12 @@ package org.aosp.sysui.ext.product
 import org.aosp.sysui.ext.features.notification.NotificationGroupHeaderStyle
 import org.aosp.sysui.ext.features.notification.NotificationGroupStyleEx
 import org.aosp.sysui.ext.features.notification.NotificationGroupStyleRequest
+import org.aosp.sysui.ext.features.notification.OplusSpringCurve
 import org.aosp.sysui.ext.features.notification.impl.OplusNotificationGroupStyleExImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -29,7 +32,10 @@ class NotificationGroupStyleExTest {
     fun emptyPreservesNativeAospBehavior() {
         val ex = NotificationGroupStyleEx.EMPTY
         assertNull(ex.spacing())
+        assertNull(ex.expandAnimSpec(expanding = true))
+        assertNull(ex.expandAnimSpec(expanding = false))
         assertEquals(NotificationGroupHeaderStyle.ORIGINAL, ex.headerStyle())
+        assertFalse(ex.headerStyle().showIndependentChildCardsDuringTransition)
         assertEquals(0, ex.collapsedStackLayerCount())
         val t =
             ex.childTransform(
@@ -43,6 +49,8 @@ class NotificationGroupStyleExTest {
             )
         assertEquals(1f, t.scale, 0.0001f)
         assertEquals(1f, t.alphaMultiplier, 0.0001f)
+        assertEquals(1f, ex.overlayClipProgress(0.15f, expanding = true), 0.0001f)
+        assertEquals(0f, ex.overlayFadeAlpha(0.15f, expanding = true), 0.0001f)
         assertEquals(0f, ex.expandedHeaderAlpha(0.5f, isExpanded = false), 0.0001f)
         assertEquals(0f, ex.collapsedOverlayAlpha(0f, isExpanded = false), 0.0001f)
         assertEquals(1f, ex.collapsedBadgeScale(0.5f, isExpanded = false), 0.0001f)
@@ -67,6 +75,74 @@ class NotificationGroupStyleExTest {
         assertTrue(impl.headerStyle().hideDefaultHeaderChromeWhenExpanded)
         assertTrue(impl.headerStyle().useCollapsedCardOverlay)
         assertTrue(impl.headerStyle().roundAllExpandedChildren)
+        assertTrue(impl.headerStyle().showIndependentChildCardsDuringTransition)
+    }
+
+    @Test
+    fun oplusExpandAndCollapseAnimSpecsMatchColorOs17Params() {
+        val impl = OplusNotificationGroupStyleExImpl()
+
+        val expand = assertNotNull(impl.expandAnimSpec(expanding = true))
+        assertEquals(800L, expand.durationMs)
+        assertEquals(0.30f, expand.splitPoint, 0.0001f)
+        assertEquals(0.50f, expand.progressSpring.response, 0.0001f)
+        assertEquals(0.01f, expand.progressSpring.bounce, 0.0001f)
+        assertEquals(0.30f, expand.headerAlphaSpring.response, 0.0001f)
+        assertEquals(0.30f, expand.contentAlphaSpring.response, 0.0001f)
+        assertEquals(0.99f, expand.childScaleSpring.response, 0.0001f)
+        assertEquals(0.20f, expand.childScaleSpring.bounce, 0.0001f)
+        assertEquals(0.40f, expand.childTranslationSpring.response, 0.0001f)
+        assertEquals(0.30f, expand.childTranslationSpring.bounce, 0.0001f)
+        assertEquals(24, expand.headerCollapsedOffsetDp)
+        assertEquals(30f, expand.maxHeaderBlurRadiusPx, 0.0001f)
+
+        val collapse = assertNotNull(impl.expandAnimSpec(expanding = false))
+        assertEquals(900L, collapse.durationMs)
+        assertEquals(0.40f, collapse.splitPoint, 0.0001f)
+        assertEquals(0.40f, collapse.progressSpring.response, 0.0001f)
+        assertEquals(0.36f, collapse.headerAlphaSpring.response, 0.0001f)
+        assertEquals(0.30f, collapse.contentAlphaSpring.response, 0.0001f)
+        assertEquals(0.99f, collapse.childScaleSpring.response, 0.0001f)
+        assertEquals(0.01f, collapse.childScaleSpring.bounce, 0.0001f)
+    }
+
+    @Test
+    fun oplusTwoPhaseOverlayClipAndFadeFollowSplitPoint() {
+        val impl = OplusNotificationGroupStyleExImpl()
+
+        // Expand splitPoint = 0.30
+        assertEquals(0f, impl.overlayClipProgress(0f, expanding = true), 0.0001f)
+        assertEquals(0.5f, impl.overlayClipProgress(0.15f, expanding = true), 0.0001f)
+        assertEquals(1f, impl.overlayClipProgress(0.30f, expanding = true), 0.0001f)
+        assertEquals(1f, impl.overlayClipProgress(0.80f, expanding = true), 0.0001f)
+
+        assertEquals(1f, impl.overlayFadeAlpha(0f, expanding = true), 0.0001f)
+        assertEquals(1f, impl.overlayFadeAlpha(0.30f, expanding = true), 0.0001f)
+        assertEquals(0.5f, impl.overlayFadeAlpha(0.65f, expanding = true), 0.001f)
+        assertEquals(0f, impl.overlayFadeAlpha(1f, expanding = true), 0.0001f)
+
+        // Collapse splitPoint = 0.40
+        assertEquals(0.5f, impl.overlayClipProgress(0.20f, expanding = false), 0.0001f)
+        assertEquals(1f, impl.overlayFadeAlpha(0.40f, expanding = false), 0.0001f)
+        assertEquals(0.5f, impl.overlayFadeAlpha(0.70f, expanding = false), 0.001f)
+    }
+
+    @Test
+    fun oplusSpringCurveMatchesCouiSpringBoundariesAndOvershoot() {
+        assertEquals(0f, OplusSpringCurve.evaluate(0.40, 0.01, 0f), 0.0001f)
+        assertEquals(1f, OplusSpringCurve.evaluate(0.40, 0.01, 1f), 0.0001f)
+
+        // Near-critically damped spring progresses smoothly without large overshoot.
+        val midCrit = OplusSpringCurve.evaluate(0.40, 0.01, 0.5f)
+        assertTrue(midCrit > 0.7f && midCrit <= 1.01f, "midCrit=$midCrit")
+
+        // Bouncy expand translation spring (response=0.40, bounce=0.30) exhibits subtle overshoot.
+        var maxVal = 0f
+        for (i in 1..99) {
+            val v = OplusSpringCurve.evaluate(0.40, 0.30, i / 100f)
+            if (v > maxVal) maxVal = v
+        }
+        assertTrue(maxVal > 1.01f && maxVal < 1.15f, "maxVal=$maxVal")
     }
 
     @Test

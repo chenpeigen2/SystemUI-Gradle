@@ -16,6 +16,14 @@
 package org.aosp.sysui.ext.features.notification
 
 import org.aosp.sysui.ext.api.ExtLifecycle
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.cosh
+import kotlin.math.exp
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sinh
+import kotlin.math.sqrt
 
 /** Strongly-typed spacing and typography metrics for grouped notifications (in dp). */
 data class NotificationGroupSpacing(
@@ -36,9 +44,71 @@ data class NotificationGroupHeaderStyle(
     val hideDefaultHeaderChromeWhenExpanded: Boolean = false,
     val useCollapsedCardOverlay: Boolean = false,
     val roundAllExpandedChildren: Boolean = false,
+    val showIndependentChildCardsDuringTransition: Boolean = false,
 ) {
     companion object {
         @JvmField val ORIGINAL: NotificationGroupHeaderStyle = NotificationGroupHeaderStyle()
+    }
+}
+
+/** Spring curve specification parameterized by response (seconds) and bounce (`1 - dampingRatio`). */
+data class NotificationGroupSpringSpec(
+    val response: Float,
+    val bounce: Float,
+)
+
+/**
+ * Per-channel spring animation choreography for grouped notification expand/collapse transitions,
+ * mirroring ColorOS `GroupExpansionAnimParams`.
+ */
+data class NotificationGroupAnimSpec(
+    val durationMs: Long,
+    val splitPoint: Float,
+    val progressSpring: NotificationGroupSpringSpec,
+    val headerAlphaSpring: NotificationGroupSpringSpec,
+    val contentAlphaSpring: NotificationGroupSpringSpec,
+    val childScaleSpring: NotificationGroupSpringSpec,
+    val childTranslationSpring: NotificationGroupSpringSpec,
+    val groupHeightSpring: NotificationGroupSpringSpec,
+    val headerCollapsedOffsetDp: Int,
+    val maxHeaderBlurRadiusPx: Float,
+)
+
+/**
+ * Pure analytical spring curve evaluator matching ColorOS `COUISpringInterpolator(response, bounce)`
+ * (`stiffness = (2π / response)^2`, `dampingRatio = 1 - bounce`, normalized by `f(1.0)`).
+ */
+object OplusSpringCurve {
+    fun evaluate(response: Double, bounce: Double, fraction: Float): Float {
+        if (fraction <= 0f) return 0f
+        if (fraction >= 1f) return 1f
+        val safeResponse = if (response == 0.0) 1.0 else response
+        val stiffness = (2.0 * PI / safeResponse).pow(2.0)
+        val omega = sqrt(if (stiffness <= 0.0) 40.0 else stiffness)
+        val rawDamping = 1.0 - bounce
+        val damping = if (rawDamping <= 0.0) 1.15 else rawDamping
+        val finalVal = rawValue(omega, damping, 1.0)
+        val norm = if (finalVal == 0.0 || finalVal.isNaN()) 1.0 else finalVal
+        return (rawValue(omega, damping, fraction.toDouble()) / norm).toFloat()
+    }
+
+    private fun rawValue(omega: Double, damping: Double, t: Double): Double {
+        val decay = exp(-damping * omega * t)
+        val remainder =
+            when {
+                damping < 1.0 -> {
+                    val omegaD = omega * sqrt(1.0 - damping * damping)
+                    val impulse = (damping * omega) / omegaD
+                    (cos(omegaD * t) + impulse * sin(omegaD * t)) * decay
+                }
+                damping == 1.0 -> (1.0 + omega * t) * decay
+                else -> {
+                    val s = omega * sqrt(damping * damping - 1.0)
+                    val u = t * s
+                    ((cosh(u) * s) + (sinh(u) * (damping * omega))) * (decay / s)
+                }
+            }
+        return 1.0 - remainder
     }
 }
 
@@ -62,8 +132,8 @@ data class NotificationGroupChildTransform(
 }
 
 /**
- * Extension contract for grouped notification styling (expanded header, collapsed stacked card
- * overlay, icon count pill, spacing, and child card transforms).
+ * Extension contract for grouped notification styling (expanded header, collapsed summary card
+ * overlay, icon count pill, spacing, spring transition choreography, and child card transforms).
  * Default methods preserve native AOSP behavior.
  */
 interface NotificationGroupStyleEx : ExtLifecycle {
@@ -73,6 +143,9 @@ interface NotificationGroupStyleEx : ExtLifecycle {
     /** Header and card presentation policy for expanded/collapsed groups. */
     fun headerStyle(): NotificationGroupHeaderStyle = NotificationGroupHeaderStyle.ORIGINAL
 
+    /** Per-channel spring choreography for expand/collapse, or null for native AOSP animation. */
+    fun expandAnimSpec(expanding: Boolean): NotificationGroupAnimSpec? = null
+
     /** Number of peeking card layers rendered behind the collapsed top card. */
     fun collapsedStackLayerCount(): Int = 0
 
@@ -80,11 +153,17 @@ interface NotificationGroupStyleEx : ExtLifecycle {
     fun childTransform(request: NotificationGroupStyleRequest): NotificationGroupChildTransform =
         NotificationGroupChildTransform.IDENTITY
 
+    /** Two-phase overlay height-clip progress (`0f -> 1f` across `0 .. splitPoint`). */
+    fun overlayClipProgress(progress: Float, expanding: Boolean): Float = 1f
+
+    /** Two-phase overlay fade alpha (`1f` until `splitPoint`, then `1f -> 0f` to `1f`). */
+    fun overlayFadeAlpha(progress: Float, expanding: Boolean): Float = 0f
+
     /** Alpha for the custom expanded group header (`0f` collapsed -> `1f` expanded). */
     fun expandedHeaderAlpha(expandFraction: Float, isExpanded: Boolean): Float =
         if (isExpanded) 1f else 0f
 
-    /** Alpha for the collapsed stacked card overlay (`1f` collapsed -> `0f` expanded). */
+    /** Alpha for the collapsed summary card overlay (`1f` collapsed -> `0f` expanded). */
     fun collapsedOverlayAlpha(expandFraction: Float, isExpanded: Boolean): Float = 0f
 
     /** Scale for the collapsed group count pill badge (`1f` collapsed -> `0f` expanded). */

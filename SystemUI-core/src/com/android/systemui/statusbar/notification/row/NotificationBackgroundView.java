@@ -141,6 +141,13 @@ public class NotificationBackgroundView extends View implements Dumpable,
         mCardSurfaceHost.setCardStyle(cardStyle);
         invalidate();
     }
+
+    public void setStackedNotificationMaskColor(int color) {
+        if (mCardSurfaceHost.getStackedMaskColor() != color) {
+            mCardSurfaceHost.setStackedMaskColor(color);
+            invalidate();
+        }
+    }
     // CONV_ADD END
 
     @Override

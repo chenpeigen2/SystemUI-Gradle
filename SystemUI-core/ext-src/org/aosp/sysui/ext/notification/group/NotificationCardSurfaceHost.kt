@@ -36,8 +36,14 @@ class NotificationCardSurfaceHost(
     private val context: Context,
 ) {
     var cardStyle: NotificationCardStyle = NotificationCardStyle.ORIGINAL
+    var stackedMaskColor: Int = 0
 
     private val fillPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+
+    private val maskPaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
         }
@@ -57,9 +63,9 @@ class NotificationCardSurfaceHost(
     fun isGlassSurfaceEnabled(): Boolean = cardStyle.enabled && cardStyle.drawGlassBorder
 
     /**
-     * Draws the ColorOS frosted glass fill and 1dp top-to-bottom luminous rim border inside
-     * [bounds] using [cornerRadii]. Returns `true` if the host handled drawing the card surface
-     * (caller should skip drawing the stock opaque AOSP background drawable).
+     * Draws the ColorOS frosted glass fill, optional OPPO covered stacking mask, and 1dp
+     * top-to-bottom luminous rim border inside [bounds] using [cornerRadii]. Returns `true` if
+     * the host handled drawing the card surface.
      */
     fun drawGlassCard(
         canvas: Canvas,
@@ -88,6 +94,11 @@ class NotificationCardSurfaceHost(
 
         fillPaint.color = resolveFillColor(isDarkSurface, hasBlurBehind, tintColor)
         canvas.drawPath(path, fillPaint)
+
+        if (stackedMaskColor != 0) {
+            maskPaint.color = stackedMaskColor
+            canvas.drawPath(path, maskPaint)
+        }
 
         ensureBorderShader(top, bottom, isDarkSurface)
         canvas.drawPath(path, borderPaint)

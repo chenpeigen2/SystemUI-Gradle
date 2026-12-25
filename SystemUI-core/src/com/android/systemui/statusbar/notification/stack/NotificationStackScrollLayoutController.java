@@ -158,6 +158,7 @@ import javax.inject.Provider;
 
 // CONV_ADD BEGIN: notif-group-style-ext
 import org.aosp.sysui.ext.features.notification.NotificationGroupStyleEx;
+import org.aosp.sysui.ext.features.notification.NotificationStackingEx;
 // CONV_ADD END
 
 /**
@@ -212,6 +213,7 @@ public class NotificationStackScrollLayoutController implements Dumpable {
     private final JavaAdapter mJavaAdapter;
     // CONV_ADD BEGIN: notif-group-style-ext
     private final NotificationGroupStyleEx mNotificationGroupStyleEx;
+    private final NotificationStackingEx mNotificationStackingEx;
     // CONV_ADD END
 
     private final GroupExpansionManager mGroupExpansionManager;
@@ -934,7 +936,8 @@ public class NotificationStackScrollLayoutController implements Dumpable {
             SharedContainerTransitionAnimator sharedContainerTransitionAnimator,
             JavaAdapter javaAdapter,
             // CONV_ADD BEGIN: notif-group-style-ext
-            NotificationGroupStyleEx notificationGroupStyleEx
+            NotificationGroupStyleEx notificationGroupStyleEx,
+            NotificationStackingEx notificationStackingEx
             // CONV_ADD END
             ) {
         mView = view;
@@ -997,6 +1000,7 @@ public class NotificationStackScrollLayoutController implements Dumpable {
         mJavaAdapter = javaAdapter;
         // CONV_ADD BEGIN: notif-group-style-ext
         mNotificationGroupStyleEx = notificationGroupStyleEx;
+        mNotificationStackingEx = notificationStackingEx;
         // CONV_ADD END
         if (SceneContainerFlag.isEnabled()) {
             mWakeUpCoordinator.setStackScroller(this);
@@ -1012,6 +1016,7 @@ public class NotificationStackScrollLayoutController implements Dumpable {
         mView.setLogger(mLogger);
         // CONV_ADD BEGIN: notif-group-style-ext
         mView.setNotificationGroupStyleEx(mNotificationGroupStyleEx);
+        mView.setNotificationStackingEx(mNotificationStackingEx);
         // CONV_ADD END
         mTouchHandler = new TouchHandler();
         mView.setTouchHandler(mTouchHandler);

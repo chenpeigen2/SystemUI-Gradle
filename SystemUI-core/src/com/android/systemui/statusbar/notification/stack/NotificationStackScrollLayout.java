@@ -1077,6 +1077,14 @@ public class NotificationStackScrollLayout
         requestLayout();
     }
 
+    public void setNotificationStackingEx(
+            org.aosp.sysui.ext.features.notification.NotificationStackingEx stackingEx) {
+        if (mStackScrollAlgorithm != null) {
+            mStackScrollAlgorithm.setNotificationStackingEx(stackingEx);
+        }
+        requestChildrenUpdate();
+    }
+
     private void applyCardStyleDimens(Resources res) {
         org.aosp.sysui.ext.features.notification.NotificationCardStyle cardStyle =
                 mNotificationGroupStyleEx.cardStyle();

@@ -94,12 +94,22 @@ public class StackScrollAlgorithm {
     private float mFullQsHeadsUpTop = -1;
     // CONV_ADD BEGIN: notif-group-style-ext
     private NotificationGroupStyleEx mNotificationGroupStyleEx = NotificationGroupStyleEx.EMPTY;
+    private final org.aosp.sysui.ext.notification.group.NotificationStackingHost mStackingHost =
+            new org.aosp.sysui.ext.notification.group.NotificationStackingHost();
 
     public void setNotificationGroupStyleEx(NotificationGroupStyleEx styleEx) {
         mNotificationGroupStyleEx = styleEx != null ? styleEx : NotificationGroupStyleEx.EMPTY;
         if (mHostView != null) {
             updateResources(mHostView.getContext());
         }
+    }
+
+    public void setNotificationStackingEx(
+            org.aosp.sysui.ext.features.notification.NotificationStackingEx stackingEx) {
+        mStackingHost.setStackingEx(
+                stackingEx != null
+                        ? stackingEx
+                        : org.aosp.sysui.ext.features.notification.NotificationStackingEx.EMPTY);
     }
     // CONV_ADD END
 
@@ -178,9 +188,13 @@ public class StackScrollAlgorithm {
 
         // First we reset the view states to their default values.
         resetChildViewStates();
+
         initAlgorithmState(algorithmState, ambientState);
+
         updatePositionsForState(algorithmState, ambientState);
+
         updateZValuesForState(algorithmState, ambientState);
+
         updateHeadsUpStates(algorithmState, ambientState);
         updatePulsingStates(algorithmState, ambientState);
 
@@ -188,6 +202,9 @@ public class StackScrollAlgorithm {
         updateClipping(algorithmState, ambientState);
         updateShelfState(algorithmState, ambientState);
         updateAlphaState(algorithmState, ambientState);
+        // CONV_ADD BEGIN: notif-group-style-ext
+        mStackingHost.applyStackedLayout(algorithmState.visibleChildren, ambientState, mHostView);
+        // CONV_ADD END
         getNotificationChildrenStates(algorithmState);
     }
 

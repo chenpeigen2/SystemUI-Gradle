@@ -2067,6 +2067,12 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
         }
         mSingleCardHost.syncState();
     }
+
+    public void setStackedNotificationMaskColor(int color) {
+        if (mBackgroundNormal != null) {
+            mBackgroundNormal.setStackedNotificationMaskColor(color);
+        }
+    }
     // CONV_ADD END
 
     public NotificationChildrenContainer getChildrenContainer() {

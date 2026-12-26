@@ -114,7 +114,26 @@ class NotificationStackingExTest {
         assertTrue(entering.stackedProgress > 0f, "stackedProgress=${entering.stackedProgress}")
         assertFalse(entering.hidden)
 
-        // Card pushed far past bottomBorder + 2*40dp + 12dp fade range: hidden.
+        // Second stacked layer: still visible, scaled down, visual bottom aligned near bottomBorder.
+        val secondLayer =
+            impl.evaluateDynamicCard(
+                DynamicStackCardInput(
+                    yTranslationPx = 1020f,
+                    heightPx = 80f,
+                    bottomBorderPx = bottomBorder,
+                    prevCardBottomPx = 990f,
+                    restartStack = false,
+                    isKeyguard = false,
+                    density = density,
+                )
+            )
+        assertEquals(1.0f, secondLayer.alpha, 0.001f)
+        assertFalse(secondLayer.hidden)
+        val visualBottom =
+            secondLayer.translationYPx + 80f - (1.0f - secondLayer.scale) * 80f * 0.5f
+        assertTrue(visualBottom <= bottomBorder + 0.5f, "visualBottom=$visualBottom")
+
+        // Card pushed far past 2 stacked layers + fade range: hidden.
         val deep =
             impl.evaluateDynamicCard(
                 DynamicStackCardInput(

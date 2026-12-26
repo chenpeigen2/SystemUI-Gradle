@@ -89,11 +89,17 @@ constructor(
     }
 
     fun extraBottomPaddingDp(spec: ShadeNotificationActionsSpec): Int {
+        // Keep the notification stack viewport extending just below the floating X pill so
+        // ColorOS bottom stacking happens seamlessly behind/below the button without hard clipping.
+        return 0
+    }
+
+    fun scrollableEndSpacerDp(spec: ShadeNotificationActionsSpec): Int {
         return if (
             spec.showClearAllButton &&
                 spec.clearAllPlacement == ClearAllButtonPlacement.BOTTOM_CENTER
         ) {
-            spec.clearButtonBottomMarginDp + spec.clearButtonHeightDp + 12
+            spec.clearButtonBottomMarginDp + spec.clearButtonHeightDp + 16
         } else {
             0
         }

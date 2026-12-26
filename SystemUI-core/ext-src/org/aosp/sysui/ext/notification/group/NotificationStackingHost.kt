@@ -82,14 +82,25 @@ class NotificationStackingHost {
         }
         if (rows.isEmpty()) return
 
+        val stackCutoff =
+            if (com.android.systemui.scene.shared.flag.SceneContainerFlag.isEnabled) {
+                ambientState.stackCutoff
+            } else {
+                0f
+            }
         val layoutMaxHeight = ambientState.layoutMaxHeight.toFloat()
         val rawBottom = if (layoutMaxHeight > 0f) layoutMaxHeight else hostView.height.toFloat()
-        if (rawBottom <= 0f) return
-
         val isKeyguard = ambientState.isOnKeyguard
-        // Leave room above the floating Clear-All X pill in shade so peeking cards tuck behind it.
-        val bottomInsetPx = (if (isKeyguard) KEYGUARD_BOTTOM_INSET_DP else SHADE_BOTTOM_INSET_DP) * density
-        val bottomBorderPx = (rawBottom - bottomInsetPx).coerceAtLeast(rawBottom * 0.5f)
+        val bottomBorderPx =
+            when {
+                stackCutoff > 0f -> stackCutoff
+                rawBottom > 0f -> {
+                    val insetDp =
+                        if (isKeyguard) KEYGUARD_BOTTOM_INSET_DP else LEGACY_SHADE_BOTTOM_INSET_DP
+                    (rawBottom - insetDp * density).coerceAtLeast(rawBottom * 0.5f)
+                }
+                else -> return
+            }
 
         if (isKeyguard && !ambientState.isExpansionChanging) {
             applyKeyguardStaticStack(rows, bottomBorderPx, density, isDark)
@@ -107,11 +118,15 @@ class NotificationStackingHost {
     ) {
         val largeNotifPx = stackingEx.spec().largeNotificationHeightDp * density
         var prevBottomPx: Float? = null
+        var stackedRank = 0
         val lastIdx = rows.lastIndex
 
         for (i in rows.indices) {
             val row = rows[i]
             val state = row.viewState ?: continue
+            // Never let AOSP native shelf clipping chop stacked cards at the bottom.
+            state.clipBottomAmount = 0
+            state.inShelf = false
             val h = resolveStableHeight(row, state.height)
             val restartStack =
                 i == lastIdx ||
@@ -134,16 +149,16 @@ class NotificationStackingHost {
             state.setYTranslation(output.translationYPx, STACK_REASON)
             state.scaleX = output.scale
             state.scaleY = output.scale
-            if (output.alpha < 1.0f) {
-                state.setAlpha(output.alpha, STACK_REASON)
-            }
-            if (output.hidden) {
-                state.hidden = true
-            }
-            // Keep upper cards cleanly in front of deeper stacked cards via descending Z offset.
-            if (output.scaleFraction > 0.001f) {
-                val zDrop = output.scaleFraction * STACK_Z_DROP_PX * density
-                state.zTranslation = (state.zTranslation - zDrop).coerceAtLeast(0f)
+            state.hidden = output.hidden
+            state.setAlpha(output.alpha, STACK_REASON)
+
+            // Keep upper cards cleanly in front of deeper stacked cards via descending negative Z.
+            if (output.scaleFraction > 0.001f || output.stackedProgress > 0.001f) {
+                stackedRank++
+                val zDrop =
+                    (output.scaleFraction * STACK_Z_DROP_PX + stackedRank * STACK_Z_STEP_PX) *
+                        density
+                state.zTranslation = state.zTranslation - zDrop
             }
 
             val maskColor = stackingEx.evaluateMaskColor(output.stackedProgress, isDark)
@@ -168,10 +183,13 @@ class NotificationStackingHost {
                 )
             }
         val outputs = stackingEx.evaluateStaticKeyguardStack(inputs, bottomBorderPx, density)
+        var stackedRank = 0
         for (i in rows.indices) {
             val row = rows[i]
             val state = row.viewState ?: continue
             val out = outputs[i]
+            state.clipBottomAmount = 0
+            state.inShelf = false
             state.setYTranslation(out.translationYPx, STACK_REASON)
             state.scaleX = out.scale
             state.scaleY = out.scale
@@ -180,8 +198,10 @@ class NotificationStackingHost {
                 state.setAlpha(1.0f, STACK_REASON)
             }
             if (out.stackedProgress > 0.001f) {
-                val zDrop = out.stackedProgress * STACK_Z_DROP_PX * density
-                state.zTranslation = (state.zTranslation - zDrop).coerceAtLeast(0f)
+                stackedRank++
+                val zDrop =
+                    (out.stackedProgress * STACK_Z_DROP_PX + stackedRank * STACK_Z_STEP_PX) * density
+                state.zTranslation = state.zTranslation - zDrop
             }
             val maskColor = stackingEx.evaluateMaskColor(out.stackedProgress, isDark)
             applyMaskColorToRow(row, maskColor)
@@ -220,8 +240,9 @@ class NotificationStackingHost {
 
     companion object {
         private const val STACK_REASON = "OplusNotificationStacking"
-        private const val SHADE_BOTTOM_INSET_DP = 76f
-        private const val KEYGUARD_BOTTOM_INSET_DP = 96f
+        private const val LEGACY_SHADE_BOTTOM_INSET_DP = 20f
+        private const val KEYGUARD_BOTTOM_INSET_DP = 72f
         private const val STACK_Z_DROP_PX = 2.0f
+        private const val STACK_Z_STEP_PX = 0.75f
     }
 }

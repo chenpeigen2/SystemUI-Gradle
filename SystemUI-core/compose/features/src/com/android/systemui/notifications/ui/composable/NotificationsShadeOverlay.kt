@@ -361,6 +361,13 @@ constructor(
                             viewModel = placeholderViewModel,
                             stackScrollView = stackScrollView,
                         )
+                        // CONV_ADD BEGIN: shade-ext
+                        val endSpacerDp =
+                            shadeNotificationActionsHost.scrollableEndSpacerDp(actionsSpec)
+                        if (endSpacerDp > 0) {
+                            Spacer(Modifier.height(endSpacerDp.dp))
+                        }
+                        // CONV_ADD END: shade-ext
                     },
                     fixedContent = {
                         HeadsUpPlaceholder(

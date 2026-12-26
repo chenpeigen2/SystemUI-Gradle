@@ -111,6 +111,10 @@ public class StackScrollAlgorithm {
                         ? stackingEx
                         : org.aosp.sysui.ext.features.notification.NotificationStackingEx.EMPTY);
     }
+
+    public boolean isColorOsStackingActive() {
+        return mStackingHost.isStackingActive(mHostView);
+    }
     // CONV_ADD END
 
     public StackScrollAlgorithm(
@@ -200,7 +204,12 @@ public class StackScrollAlgorithm {
 
         updateDimmedAndHideSensitive(ambientState, algorithmState);
         updateClipping(algorithmState, ambientState);
-        updateShelfState(algorithmState, ambientState);
+        // CONV_MOD BEGIN: notif-group-style-ext
+        // updateShelfState(algorithmState, ambientState);
+        if (!mStackingHost.shouldHideNativeShelf(mHostView)) {
+            updateShelfState(algorithmState, ambientState);
+        }
+        // CONV_MOD END
         updateAlphaState(algorithmState, ambientState);
         // CONV_ADD BEGIN: notif-group-style-ext
         mStackingHost.applyStackedLayout(algorithmState.visibleChildren, ambientState, mHostView);

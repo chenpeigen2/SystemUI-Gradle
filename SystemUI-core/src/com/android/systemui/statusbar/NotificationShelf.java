@@ -477,6 +477,17 @@ public class NotificationShelf extends ActivatableNotificationView {
      * the icons from the notification area into the shelf.
      */
     public void updateAppearance() {
+        // CONV_ADD BEGIN: notif-group-style-ext
+        if (mHostLayout != null && mHostLayout.isColorOsStackingActive()) {
+            for (int i = 0; i < getHostLayoutChildCount(); i++) {
+                ExpandableView child = getHostLayoutChildAt(i);
+                if (child != null && child.getClipBottomAmount() != 0) {
+                    child.setClipBottomAmount(0);
+                }
+            }
+            return;
+        }
+        // CONV_ADD END
         // If the shelf should not be shown, then there is no need to update anything.
         if (!mShowNotificationShelf) {
             return;

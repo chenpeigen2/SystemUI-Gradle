@@ -73,7 +73,7 @@ class OplusNotificationStackingExImpl @Inject constructor() : NotificationStacki
         val translationStart =
             if (input.restartStack) bottomBorder - effectiveHeight
             else bottomBorder - (translationDampingPx + effectiveHeight)
-        val dampedY =
+        val rawDampedY =
             if (y <= translationStart) {
                 y
             } else {
@@ -101,6 +101,10 @@ class OplusNotificationStackingExImpl @Inject constructor() : NotificationStacki
                 1.0f
             }
 
+        // Compensate for center-pivot Y shrinkage so visual bottom aligns cleanly with bottomBorder.
+        val pivotComp = if (scale < 1.0f) (1.0f - scale) * effectiveHeight * 0.5f else 0f
+        val dampedY = rawDampedY + pivotComp
+
         // 3. Covered stacked progress (DynamicStackAlgorithm.updateStackedProgress)
         val prevBottom = input.prevCardBottomPx
         val stackedProgress =
@@ -112,8 +116,9 @@ class OplusNotificationStackingExImpl @Inject constructor() : NotificationStacki
                 0f
             }
 
-        // 4. Bottom fade-out & hiding once pushed deep past bottomBorder
-        val overflowPastBorder = (y + effectiveHeight) - (bottomBorder + translationDampingPx * 2f)
+        // 4. Bottom fade-out & hiding once pushed past ~2 stacked layers below bottomBorder
+        val fadeStart = bottomBorder + effectiveHeight + translationDampingPx
+        val overflowPastBorder = (y + effectiveHeight) - fadeStart
         val alpha =
             if (overflowPastBorder <= 0f) {
                 1.0f

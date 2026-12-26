@@ -1082,7 +1082,16 @@ public class NotificationStackScrollLayout
         if (mStackScrollAlgorithm != null) {
             mStackScrollAlgorithm.setNotificationStackingEx(stackingEx);
         }
+        if (mScrollViewFields.clippingShape != null) {
+            ShadeScrimShape currentShape = mScrollViewFields.clippingShape;
+            mScrollViewFields.clippingShape = null;
+            setClippingShape(currentShape);
+        }
         requestChildrenUpdate();
+    }
+
+    public boolean isColorOsStackingActive() {
+        return mStackScrollAlgorithm != null && mStackScrollAlgorithm.isColorOsStackingActive();
     }
 
     private void applyCardStyleDimens(Resources res) {
@@ -7045,13 +7054,27 @@ public class NotificationStackScrollLayout
             mRoundedClipCornerRadii[1] = shape.getTopRadius();
             mRoundedClipCornerRadii[2] = shape.getTopRadius();
             mRoundedClipCornerRadii[3] = shape.getTopRadius();
-            mRoundedClipCornerRadii[4] = shape.getBottomRadius();
-            mRoundedClipCornerRadii[5] = shape.getBottomRadius();
-            mRoundedClipCornerRadii[6] = shape.getBottomRadius();
-            mRoundedClipCornerRadii[7] = shape.getBottomRadius();
+            // CONV_MOD BEGIN: notif-group-style-ext
+            // mRoundedClipCornerRadii[4] = shape.getBottomRadius();
+            // mRoundedClipCornerRadii[5] = shape.getBottomRadius();
+            // mRoundedClipCornerRadii[6] = shape.getBottomRadius();
+            // mRoundedClipCornerRadii[7] = shape.getBottomRadius();
+            // mRoundedClipPath.addRoundRect(
+            //         bounds.getLeft(), bounds.getTop(), bounds.getRight(), bounds.getBottom(),
+            //         mRoundedClipCornerRadii, Path.Direction.CW);
+            boolean unclippedBottom = isColorOsStackingActive();
+            float effectiveBottomRadius = unclippedBottom ? 0f : shape.getBottomRadius();
+            float effectiveBottom = unclippedBottom
+                    ? Math.max(bounds.getBottom(), getHeight())
+                    : bounds.getBottom();
+            mRoundedClipCornerRadii[4] = effectiveBottomRadius;
+            mRoundedClipCornerRadii[5] = effectiveBottomRadius;
+            mRoundedClipCornerRadii[6] = effectiveBottomRadius;
+            mRoundedClipCornerRadii[7] = effectiveBottomRadius;
             mRoundedClipPath.addRoundRect(
-                    bounds.getLeft(), bounds.getTop(), bounds.getRight(), bounds.getBottom(),
+                    bounds.getLeft(), bounds.getTop(), bounds.getRight(), effectiveBottom,
                     mRoundedClipCornerRadii, Path.Direction.CW);
+            // CONV_MOD END
         }
         invalidate();
     }

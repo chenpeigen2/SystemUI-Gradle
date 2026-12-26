@@ -145,42 +145,41 @@ constructor(
             }
 
         // In SceneContainer, SharedNotificationContainer (containing NSSL) is added AFTER
-        // SceneContainerView, so Compose views inside NotificationsShadeOverlay draw BEHIND NSSL.
-        // Mount our glassmorphic X pill directly in WindowRootView above SharedNotificationContainer
-        // (matching OPPO OplusCloseAllButton) so notifications stack seamlessly behind it.
+        // SceneContainerView (which initially composes while NSSL is still inside GONE
+        // legacy_window_root). Mount our glassmorphic X pill directly in LocalView.current.rootView
+        // (SceneWindowRootView) and re-attach/bringToFront whenever shouldShow becomes true so it
+        // always floats above SharedNotificationContainer / NSSL.
         if (spec.clearAllPlacement == ClearAllButtonPlacement.BOTTOM_CENTER) {
-            val nsslView = remember { stackScrollView.get() as? android.view.View }
+            val composeView = androidx.compose.ui.platform.LocalView.current
             val overlayPill =
-                remember(nsslView, spec.clearButtonWidthDp, spec.clearButtonHeightDp) {
-                    nsslView?.let { v ->
-                        GlassClearAllPillView(
-                            context = v.context,
-                            widthDp = spec.clearButtonWidthDp,
-                            heightDp = spec.clearButtonHeightDp,
-                            bottomMarginDp = spec.clearButtonBottomMarginDp,
-                            onClick = { latestOnClick.value.invoke() },
-                        )
-                    }
+                remember(composeView, spec.clearButtonWidthDp, spec.clearButtonHeightDp) {
+                    GlassClearAllPillView(
+                        context = composeView.context,
+                        widthDp = spec.clearButtonWidthDp,
+                        heightDp = spec.clearButtonHeightDp,
+                        bottomMarginDp = spec.clearButtonBottomMarginDp,
+                        onClick = { latestOnClick.value.invoke() },
+                    )
                 }
-            androidx.compose.runtime.DisposableEffect(overlayPill, nsslView) {
-                val sharedContainer = nsslView?.parent as? android.view.ViewGroup
-                val windowRoot = sharedContainer?.parent as? android.view.ViewGroup
-                if (overlayPill != null && windowRoot != null) {
-                    (overlayPill.parent as? android.view.ViewGroup)?.removeView(overlayPill)
-                    windowRoot.addView(overlayPill, overlayPill.createRootLayoutParams())
-                    overlayPill.bringToFront()
-                }
+            androidx.compose.runtime.DisposableEffect(overlayPill) {
                 onDispose {
-                    if (overlayPill != null) {
-                        (overlayPill.parent as? android.view.ViewGroup)?.removeView(overlayPill)
-                    }
+                    (overlayPill.parent as? android.view.ViewGroup)?.removeView(overlayPill)
                 }
             }
-            androidx.compose.runtime.LaunchedEffect(overlayPill, shouldShow) {
-                overlayPill?.visibility =
-                    if (shouldShow) android.view.View.VISIBLE else android.view.View.GONE
+            androidx.compose.runtime.LaunchedEffect(overlayPill, composeView, shouldShow) {
                 if (shouldShow) {
-                    overlayPill?.bringToFront()
+                    val hostRoot = composeView.rootView as? android.view.ViewGroup
+                    if (hostRoot != null) {
+                        if (overlayPill.parent !== hostRoot) {
+                            (overlayPill.parent as? android.view.ViewGroup)?.removeView(overlayPill)
+                            hostRoot.addView(overlayPill, overlayPill.createRootLayoutParams())
+                        }
+                        overlayPill.visibility = android.view.View.VISIBLE
+                        overlayPill.bringToFront()
+                        overlayPill.requestApplyInsets()
+                    }
+                } else {
+                    overlayPill.visibility = android.view.View.GONE
                 }
             }
             return

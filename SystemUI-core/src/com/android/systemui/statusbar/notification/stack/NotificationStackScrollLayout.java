@@ -7050,11 +7050,11 @@ public class NotificationStackScrollLayout
             mRoundedRectClippingTop = (int) bounds.getTop();
             mRoundedRectClippingRight = (int) bounds.getRight();
             mRoundedRectClippingBottom = (int) bounds.getBottom();
-            mRoundedClipCornerRadii[0] = shape.getTopRadius();
-            mRoundedClipCornerRadii[1] = shape.getTopRadius();
-            mRoundedClipCornerRadii[2] = shape.getTopRadius();
-            mRoundedClipCornerRadii[3] = shape.getTopRadius();
             // CONV_MOD BEGIN: notif-group-style-ext
+            // mRoundedClipCornerRadii[0] = shape.getTopRadius();
+            // mRoundedClipCornerRadii[1] = shape.getTopRadius();
+            // mRoundedClipCornerRadii[2] = shape.getTopRadius();
+            // mRoundedClipCornerRadii[3] = shape.getTopRadius();
             // mRoundedClipCornerRadii[4] = shape.getBottomRadius();
             // mRoundedClipCornerRadii[5] = shape.getBottomRadius();
             // mRoundedClipCornerRadii[6] = shape.getBottomRadius();
@@ -7062,17 +7062,31 @@ public class NotificationStackScrollLayout
             // mRoundedClipPath.addRoundRect(
             //         bounds.getLeft(), bounds.getTop(), bounds.getRight(), bounds.getBottom(),
             //         mRoundedClipCornerRadii, Path.Direction.CW);
-            boolean unclippedBottom = isColorOsStackingActive();
-            float effectiveBottomRadius = unclippedBottom ? 0f : shape.getBottomRadius();
-            float effectiveBottom = unclippedBottom
-                    ? Math.max(bounds.getBottom(), getHeight())
-                    : bounds.getBottom();
+            boolean colorOsStack = isColorOsStackingActive();
+            float clipLeft = bounds.getLeft();
+            float clipRight = bounds.getRight();
+            float effectiveTopRadius = shape.getTopRadius();
+            float effectiveBottomRadius = shape.getBottomRadius();
+            float effectiveBottom = bounds.getBottom();
+            if (colorOsStack) {
+                float cardRadius = mCornerRadius > 0 ? mCornerRadius : shape.getTopRadius();
+                if (getWidth() > mSidePaddings * 2 + cardRadius * 2) {
+                    clipLeft = Math.max(clipLeft, mSidePaddings);
+                    clipRight = Math.min(clipRight, getWidth() - mSidePaddings);
+                }
+                effectiveTopRadius = Math.max(effectiveTopRadius, cardRadius);
+                effectiveBottomRadius = Math.max(effectiveBottomRadius, cardRadius);
+            }
+            mRoundedClipCornerRadii[0] = effectiveTopRadius;
+            mRoundedClipCornerRadii[1] = effectiveTopRadius;
+            mRoundedClipCornerRadii[2] = effectiveTopRadius;
+            mRoundedClipCornerRadii[3] = effectiveTopRadius;
             mRoundedClipCornerRadii[4] = effectiveBottomRadius;
             mRoundedClipCornerRadii[5] = effectiveBottomRadius;
             mRoundedClipCornerRadii[6] = effectiveBottomRadius;
             mRoundedClipCornerRadii[7] = effectiveBottomRadius;
             mRoundedClipPath.addRoundRect(
-                    bounds.getLeft(), bounds.getTop(), bounds.getRight(), effectiveBottom,
+                    clipLeft, bounds.getTop(), clipRight, effectiveBottom,
                     mRoundedClipCornerRadii, Path.Direction.CW);
             // CONV_MOD END
         }

@@ -1269,12 +1269,14 @@ class NotificationGroupStyleOverlayHost(
                         .apply { marginEnd = dpToPx(spacing.collapseButtonSizeDp + 8) }
             }
 
-        val buttonSizePx = dpToPx(spacing.collapseButtonSizeDp)
+        val buttonWidthPx = dpToPx(34)
+        val buttonHeightPx = dpToPx(24)
         val collapse =
             ImageView(ctx).apply {
                 background =
                     GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = buttonHeightPx * 0.5f
                         setColor(Color.argb(46, 255, 255, 255))
                     }
                 scaleType = ImageView.ScaleType.CENTER
@@ -1283,8 +1285,8 @@ class NotificationGroupStyleOverlayHost(
                 setImageDrawable(OplusChevronDrawable(ctx, pointUp = true))
                 layoutParams =
                     FrameLayout.LayoutParams(
-                            buttonSizePx,
-                            buttonSizePx,
+                            buttonWidthPx,
+                            buttonHeightPx,
                             Gravity.END or Gravity.CENTER_VERTICAL,
                         )
                         .apply {
@@ -1326,6 +1328,14 @@ class NotificationGroupStyleOverlayHost(
                     fallbackDrawable.constantState?.newDrawable()?.mutate() ?: fallbackDrawable
                 )
             }
+            val iconCornerPx = dpToPx(10).toFloat()
+            view.outlineProvider =
+                object : ViewOutlineProvider() {
+                    override fun getOutline(v: View, outline: Outline) {
+                        outline.setRoundRect(0, 0, v.width, v.height, iconCornerPx)
+                    }
+                }
+            view.clipToOutline = true
         }
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) {

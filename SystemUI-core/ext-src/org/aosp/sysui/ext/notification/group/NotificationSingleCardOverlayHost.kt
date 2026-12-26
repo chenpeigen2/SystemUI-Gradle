@@ -96,6 +96,9 @@ class NotificationSingleCardOverlayHost(
                 overlayRoot?.visibility = View.GONE
                 restorePrivateLayoutVisibility()
             }
+            if (cardStyle.enabled) {
+                applyRoundedIconOutlineToPrivateLayout()
+            }
             return
         }
 
@@ -543,6 +546,28 @@ class NotificationSingleCardOverlayHost(
         bodyView = body
         rightThumbView = thumb
         return root
+    }
+
+    private fun applyRoundedIconOutlineToPrivateLayout() {
+        val layout = row.privateLayout ?: return
+        applyRoundedIconOutlineRecursively(layout, dpToPx(10).toFloat())
+    }
+
+    private fun applyRoundedIconOutlineRecursively(view: View, cornerPx: Float) {
+        if (view.id == com.android.internal.R.id.icon && view is ImageView) {
+            view.outlineProvider =
+                object : ViewOutlineProvider() {
+                    override fun getOutline(v: View, outline: Outline) {
+                        outline.setRoundRect(0, 0, v.width, v.height, cornerPx)
+                    }
+                }
+            view.clipToOutline = true
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                applyRoundedIconOutlineRecursively(view.getChildAt(i), cornerPx)
+            }
+        }
     }
 
     private fun dpToPx(dp: Int): Int =

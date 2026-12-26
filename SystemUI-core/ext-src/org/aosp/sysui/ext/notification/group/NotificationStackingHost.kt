@@ -60,7 +60,8 @@ class NotificationStackingHost {
             (res.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                 Configuration.UI_MODE_NIGHT_YES
 
-        // Hide native AOSP icon shelf when ColorOS bottom card stacking is active.
+        // Hide native AOSP icon shelf and native FooterView when ColorOS bottom stacking +
+        // floating Clear-All pill are active.
         if (stackingEx.spec().hideNativeShelf) {
             ambientState.shelf?.let { shelf ->
                 shelf.viewState?.let { shelfState ->
@@ -69,6 +70,15 @@ class NotificationStackingHost {
                 }
                 if (shelf.visibility != View.INVISIBLE) {
                     shelf.visibility = View.INVISIBLE
+                }
+            }
+            for (i in visibleChildren.indices) {
+                val child = visibleChildren[i]
+                if (child is com.android.systemui.statusbar.notification.footer.ui.view.FooterView) {
+                    child.viewState?.let { footerState ->
+                        footerState.hidden = true
+                        footerState.setAlpha(0f, STACK_REASON)
+                    }
                 }
             }
         }
@@ -109,6 +119,11 @@ class NotificationStackingHost {
         }
     }
 
+    private data class StackCardTarget(
+        val row: ExpandableNotificationRow,
+        val parentY: Float?,
+    )
+
     private fun applyShadeDynamicStack(
         rows: List<ExpandableNotificationRow>,
         bottomBorderPx: Float,
@@ -117,26 +132,54 @@ class NotificationStackingHost {
         isDark: Boolean,
     ) {
         val largeNotifPx = stackingEx.spec().largeNotificationHeightDp * density
-        var prevBottomPx: Float? = null
-        var stackedRank = 0
-        val lastIdx = rows.lastIndex
-
+        // Flatten expanded groups into their visible child rows (matching OPPO
+        // DynamicStackAlgorithm.java:388,415) so child cards stack individually with full rounded
+        // corners while the expanded group container itself stays unscaled.
+        val targets = ArrayList<StackCardTarget>(rows.size * 2)
         for (i in rows.indices) {
             val row = rows[i]
+            val state = row.viewState ?: continue
+            state.clipBottomAmount = 0
+            state.inShelf = false
+            val children = row.attachedChildren
+            if (row.isSummaryWithChildren && row.isGroupExpanded && !children.isNullOrEmpty()) {
+                state.scaleX = 1.0f
+                state.scaleY = 1.0f
+                state.hidden = false
+                state.setAlpha(1.0f, STACK_REASON)
+                row.setStackedNotificationMaskColor(0)
+                val parentY = state.yTranslation
+                for (c in children.indices) {
+                    val child = children[c]
+                    if (child.visibility != View.GONE) {
+                        targets.add(StackCardTarget(child, parentY))
+                    }
+                }
+            } else {
+                targets.add(StackCardTarget(row, parentY = null))
+            }
+        }
+
+        var prevBottomPx: Float? = null
+        var stackedRank = 0
+
+        for (i in targets.indices) {
+            val target = targets[i]
+            val row = target.row
             val state = row.viewState ?: continue
             // Never let AOSP native shelf clipping chop stacked cards at the bottom.
             state.clipBottomAmount = 0
             state.inShelf = false
             val h = resolveStableHeight(row, state.height)
-            val restartStack =
-                i == lastIdx ||
-                    h > largeNotifPx ||
-                    (row.isSummaryWithChildren && row.isGroupExpanded)
+            val absY =
+                if (target.parentY != null) target.parentY + state.yTranslation
+                else state.yTranslation
+            val restartStack = h > largeNotifPx
 
             val output =
                 stackingEx.evaluateDynamicCard(
                     DynamicStackCardInput(
-                        yTranslationPx = state.yTranslation,
+                        yTranslationPx = absY,
                         heightPx = h,
                         bottomBorderPx = bottomBorderPx,
                         prevCardBottomPx = prevBottomPx,
@@ -146,7 +189,13 @@ class NotificationStackingHost {
                     )
                 )
 
-            state.setYTranslation(output.translationYPx, STACK_REASON)
+            val finalY =
+                if (target.parentY != null) {
+                    (output.translationYPx - target.parentY).coerceAtLeast(0f)
+                } else {
+                    output.translationYPx
+                }
+            state.setYTranslation(finalY, STACK_REASON)
             state.scaleX = output.scale
             state.scaleY = output.scale
             state.hidden = output.hidden
@@ -162,7 +211,11 @@ class NotificationStackingHost {
             }
 
             val maskColor = stackingEx.evaluateMaskColor(output.stackedProgress, isDark)
-            applyMaskColorToRow(row, maskColor)
+            if (target.parentY != null) {
+                row.setStackedNotificationMaskColor(maskColor)
+            } else {
+                applyMaskColorToRow(row, maskColor)
+            }
 
             prevBottomPx = output.translationYPx + h
         }

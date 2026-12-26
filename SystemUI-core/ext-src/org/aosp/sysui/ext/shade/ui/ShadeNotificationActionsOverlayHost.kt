@@ -89,9 +89,16 @@ constructor(
     }
 
     fun extraBottomPaddingDp(spec: ShadeNotificationActionsSpec): Int {
-        // Keep the notification stack viewport extending just below the floating X pill so
-        // ColorOS bottom stacking happens seamlessly behind/below the button without hard clipping.
-        return 0
+        // End the notification stack viewport just below the floating X pill (~16dp above nav bar
+        // padding), leaving clean breathing room above the gesture bar while cards stack behind X.
+        return if (
+            spec.showClearAllButton &&
+                spec.clearAllPlacement == ClearAllButtonPlacement.BOTTOM_CENTER
+        ) {
+            16
+        } else {
+            0
+        }
     }
 
     fun scrollableEndSpacerDp(spec: ShadeNotificationActionsSpec): Int {
@@ -116,7 +123,10 @@ constructor(
     }
 
     @Composable
-    fun BoxScope.ClearAllButton(spec: ShadeNotificationActionsSpec) {
+    fun BoxScope.ClearAllButton(
+        spec: ShadeNotificationActionsSpec,
+        isOverlayVisible: Boolean = true,
+    ) {
         if (!spec.showClearAllButton) return
         val footerViewModel = remember { footerViewModelFactory.create() }
         val clearAllVisible =
@@ -124,11 +134,59 @@ constructor(
                 .collectAsState(initial = AnimatedValue.NotAnimating(false))
                 .value
                 .value
-        if (!clearAllVisible) return
         val hasNonClearableSilent =
             activeNotificationsInteractor.hasNonClearableSilentNotifications
                 .collectAsState(initial = false)
                 .value
+        val shouldShow = isOverlayVisible && clearAllVisible
+        val latestOnClick =
+            androidx.compose.runtime.rememberUpdatedState {
+                clearAllNotifications(hasNonClearableSilent)
+            }
+
+        // In SceneContainer, SharedNotificationContainer (containing NSSL) is added AFTER
+        // SceneContainerView, so Compose views inside NotificationsShadeOverlay draw BEHIND NSSL.
+        // Mount our glassmorphic X pill directly in WindowRootView above SharedNotificationContainer
+        // (matching OPPO OplusCloseAllButton) so notifications stack seamlessly behind it.
+        if (spec.clearAllPlacement == ClearAllButtonPlacement.BOTTOM_CENTER) {
+            val nsslView = remember { stackScrollView.get() as? android.view.View }
+            val overlayPill =
+                remember(nsslView, spec.clearButtonWidthDp, spec.clearButtonHeightDp) {
+                    nsslView?.let { v ->
+                        GlassClearAllPillView(
+                            context = v.context,
+                            widthDp = spec.clearButtonWidthDp,
+                            heightDp = spec.clearButtonHeightDp,
+                            bottomMarginDp = spec.clearButtonBottomMarginDp,
+                            onClick = { latestOnClick.value.invoke() },
+                        )
+                    }
+                }
+            androidx.compose.runtime.DisposableEffect(overlayPill, nsslView) {
+                val sharedContainer = nsslView?.parent as? android.view.ViewGroup
+                val windowRoot = sharedContainer?.parent as? android.view.ViewGroup
+                if (overlayPill != null && windowRoot != null) {
+                    (overlayPill.parent as? android.view.ViewGroup)?.removeView(overlayPill)
+                    windowRoot.addView(overlayPill, overlayPill.createRootLayoutParams())
+                    overlayPill.bringToFront()
+                }
+                onDispose {
+                    if (overlayPill != null) {
+                        (overlayPill.parent as? android.view.ViewGroup)?.removeView(overlayPill)
+                    }
+                }
+            }
+            androidx.compose.runtime.LaunchedEffect(overlayPill, shouldShow) {
+                overlayPill?.visibility =
+                    if (shouldShow) android.view.View.VISIBLE else android.view.View.GONE
+                if (shouldShow) {
+                    overlayPill?.bringToFront()
+                }
+            }
+            return
+        }
+
+        if (!shouldShow) return
         val placementModifier =
             when (spec.clearAllPlacement) {
                 ClearAllButtonPlacement.BOTTOM_CENTER ->
@@ -159,6 +217,103 @@ constructor(
         val intent = Intent(Settings.ACTION_NOTIFICATION_SETTINGS)
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         activityStarter.startActivity(intent, /* dismissShade = */ true)
+    }
+}
+
+private class GlassClearAllPillView(
+    context: android.content.Context,
+    private val widthDp: Int,
+    private val heightDp: Int,
+    private val bottomMarginDp: Int,
+    onClick: () -> Unit,
+) : android.widget.FrameLayout(context) {
+    private val density = context.resources.displayMetrics.density
+    private val fillPaint =
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.FILL
+            color = 0x8A787C86.toInt()
+        }
+    private val strokePaint =
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 1f * density
+        }
+    private val rect = android.graphics.RectF()
+    private var navBarBottomPx = 0
+
+    init {
+        setWillNotDraw(false)
+        isClickable = true
+        isFocusable = true
+        contentDescription = context.getString(R.string.accessibility_clear_all)
+        elevation = 6f * density
+        translationZ = 24f * density
+        visibility = GONE
+        outlineProvider =
+            object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: android.view.View, outline: android.graphics.Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, view.height * 0.5f)
+                }
+            }
+        clipToOutline = true
+
+        val icon =
+            android.widget.ImageView(context).apply {
+                setImageResource(R.drawable.ic_close)
+                imageTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+                scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            }
+        val iconSize = (22f * density).toInt()
+        addView(icon, LayoutParams(iconSize, iconSize, android.view.Gravity.CENTER))
+        setOnClickListener { onClick() }
+        setOnApplyWindowInsetsListener { v, insets ->
+            val bottomInset = insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom
+            if (bottomInset != navBarBottomPx) {
+                navBarBottomPx = bottomInset
+                (v.layoutParams as? MarginLayoutParams)?.let { lp ->
+                    lp.bottomMargin = (bottomMarginDp * density).toInt() + navBarBottomPx
+                    v.layoutParams = lp
+                }
+            }
+            insets
+        }
+    }
+
+    fun createRootLayoutParams(): LayoutParams {
+        val fallbackNav =
+            rootWindowInsets?.getInsets(android.view.WindowInsets.Type.navigationBars())?.bottom
+                ?: navBarBottomPx
+        navBarBottomPx = fallbackNav
+        return LayoutParams(
+            (widthDp * density).toInt(),
+            (heightDp * density).toInt(),
+            android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL,
+        ).apply {
+            bottomMargin = (bottomMarginDp * density).toInt() + navBarBottomPx
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        strokePaint.shader =
+            android.graphics.LinearGradient(
+                0f,
+                0f,
+                0f,
+                h.toFloat(),
+                intArrayOf(0x78FFFFFF, 0x28FFFFFF, 0x52FFFFFF),
+                floatArrayOf(0f, 0.5f, 1f),
+                android.graphics.Shader.TileMode.CLAMP,
+            )
+    }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        val r = height * 0.5f
+        val halfStroke = strokePaint.strokeWidth * 0.5f
+        rect.set(halfStroke, halfStroke, width - halfStroke, height - halfStroke)
+        canvas.drawRoundRect(rect, r, r, fillPaint)
+        canvas.drawRoundRect(rect, r, r, strokePaint)
+        super.onDraw(canvas)
     }
 }
 

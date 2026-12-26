@@ -211,10 +211,10 @@ public class StackScrollAlgorithm {
         }
         // CONV_MOD END
         updateAlphaState(algorithmState, ambientState);
+        getNotificationChildrenStates(algorithmState);
         // CONV_ADD BEGIN: notif-group-style-ext
         mStackingHost.applyStackedLayout(algorithmState.visibleChildren, ambientState, mHostView);
         // CONV_ADD END
-        getNotificationChildrenStates(algorithmState);
     }
 
     private static boolean isEmptyShadeView(ExpandableView v) {

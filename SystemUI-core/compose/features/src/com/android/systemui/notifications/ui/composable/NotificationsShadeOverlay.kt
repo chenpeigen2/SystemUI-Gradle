@@ -394,7 +394,16 @@ constructor(
                 )
             }
             // CONV_ADD BEGIN: shade-ext
-            with(shadeNotificationActionsHost) { ClearAllButton(actionsSpec) }
+            val isNotifShadeVisible by
+                remember(layoutState) {
+                    derivedStateOf {
+                        layoutState.currentOverlays.contains(key) ||
+                            layoutState.isTransitioning(to = key)
+                    }
+                }
+            with(shadeNotificationActionsHost) {
+                ClearAllButton(actionsSpec, isOverlayVisible = isNotifShadeVisible)
+            }
             }
             // CONV_ADD END: shade-ext
         }

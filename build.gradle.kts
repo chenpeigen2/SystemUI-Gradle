@@ -48,11 +48,59 @@ allprojects {
             file("${rootProject.projectDir}/libs/runtime/jars/monet.jar")
         ).filter { it.exists() }
         val serverNotificationFlagsJar = file("${rootProject.projectDir}/libs/runtime/jars/notification-flags.jar")
+        val jdkBootstrapExtJar: File? = run {
+            val jmod = file("${System.getProperty("java.home")}/jmods/java.base.jmod")
+            if (!jmod.isFile) return@run null
+            val outJar = rootProject.layout.buildDirectory.file("tmp/jdk-javac-bootstrap-ext-v4.jar").get().asFile
+            if (!outJar.isFile || outJar.lastModified() < jmod.lastModified()) {
+                outJar.parentFile.mkdirs()
+                java.util.zip.ZipFile(jmod).use { zin ->
+                    java.util.jar.JarOutputStream(outJar.outputStream().buffered()).use { zout ->
+                        val entries = zin.entries()
+                        while (entries.hasMoreElements()) {
+                            val e = entries.nextElement()
+                            if (
+                                !e.isDirectory &&
+                                    e.name.endsWith(".class") &&
+                                    (e.name.startsWith("classes/java/lang/constant/") ||
+                                        e.name.startsWith("classes/java/lang/runtime/") ||
+                                        e.name == "classes/java/lang/Enum.class" ||
+                                        e.name == "classes/java/lang/Enum\$EnumDesc.class" ||
+                                        e.name.startsWith("classes/java/lang/invoke/TypeDescriptor") ||
+                                        e.name.startsWith("classes/java/lang/invoke/ConstantBootstraps"))
+                            ) {
+                                val targetName = e.name.removePrefix("classes/")
+                                zout.putNextEntry(java.util.jar.JarEntry(targetName))
+                                zin.getInputStream(e).use { it.copyTo(zout) }
+                                zout.closeEntry()
+                            }
+                        }
+                    }
+                }
+            }
+            outJar
+        }
+        val isAndroidProject =
+            this@allprojects.plugins.hasPlugin("com.android.application") ||
+                this@allprojects.plugins.hasPlugin("com.android.library")
         tasks.withType<JavaCompile>().configureEach {
-            if (frameworkJar.exists()) {
-                options.bootstrapClasspath = files(frameworkJar) + files(
-                    options.bootstrapClasspath?.files ?: emptySet<File>()
+            // Compile with JDK 25 toolchain while emitting Java 21 bytecode to match
+            // Kotlin 2.2.10 (max JvmTarget 24, project target JVM_21) and Android D8/ART.
+            sourceCompatibility = JavaVersion.VERSION_21.toString()
+            targetCompatibility = JavaVersion.VERSION_21.toString()
+            if (isAndroidProject && jdkBootstrapExtJar != null) {
+                val patchPath = jdkBootstrapExtJar.absolutePath
+                options.compilerArgumentProviders.add(
+                    org.gradle.process.CommandLineArgumentProvider {
+                        listOf(
+                            "--patch-module", "java.base=$patchPath",
+                            "--add-exports", "java.base/java.lang.constant=ALL-UNNAMED",
+                            "--add-exports", "java.base/java.lang.runtime=ALL-UNNAMED",
+                        )
+                    }
                 )
+            }
+            if (frameworkJar.exists()) {
                 classpath = files(frameworkJar) + classpath
             }
             // 把 server notification flags jar 放在 classpath 前面 (优先解析)

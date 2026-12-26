@@ -363,7 +363,7 @@ android {
     }
 
     kotlin {
-        jvmToolchain(21)
+        jvmToolchain(25)
     }
 
     // SystemUI-core 的 compose/features 源码使用 Compose experimental API（combinedClickable、

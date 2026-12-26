@@ -31,8 +31,8 @@ android {
         versionName = "17"
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
     // AOSP bp: defaults: [platform_app_defaults, SystemUI_optimized_defaults, wmshell_defaults]
     //   - platform_app_defaults: soong-only (platform-level)
